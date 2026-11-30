@@ -1,6 +1,5 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, StorePrint, StoreScan, Window},
-    visitor::AlgebraMutVisitor,
+    algebra::{Filter, Project, ProjectExpression, StorePrint, StoreScan, Window}, ast::LogicalExpression, visitor::AlgebraMutVisitor,
 };
 
 use crate::runtime::engine::EngineError;
@@ -22,6 +21,8 @@ impl AlgebraMutVisitor for RuntimeVisitor {
     }
 
     fn visit_project_mut(&mut self, project: &mut Project) -> Result<Self::Output, Self::Error> {
+        ProjectExpression { expression: LogicalExpression::parse("_processing_time") , alias: todo!() }
+        project.expression.push(value);
         Ok(())
     }
 

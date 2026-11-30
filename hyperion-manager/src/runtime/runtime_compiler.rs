@@ -8,9 +8,13 @@ use crate::{
     runtime::engine::EngineError,
 };
 
+/// The Runtime compiler.
+///
+/// Implements the [`AlgebraFolder`] trait to extract runtime components from the [`LogicalPlan`], generating the [`RuntimeAlgebra`].
 pub struct RuntimeCompiler;
 
 pub struct RuntimeAlgebra {
+    // Windowing trigger
     pub trigger_type: Option<TriggerType>,
 }
 
@@ -51,6 +55,7 @@ impl AlgebraFolder for RuntimeCompiler {
         window: &Window,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
+        // Extract the type of trigger needed based on the windowing operation
         let trigger = match window {
             Window::CountWindow { size, column: _ } => {
                 TriggerType::CountTrigger(CountTrigger::new(size.as_i64() as usize))

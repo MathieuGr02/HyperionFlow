@@ -1,10 +1,17 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, ProjectExpression, StorePrint, StoreScan, Window}, ast::LogicalExpression, visitor::AlgebraMutVisitor,
+    algebra::{Filter, Project, ProjectExpression, StorePrint, StoreScan, Window},
+    ast::LogicalExpression,
+    expression::Expression,
+    visitor::AlgebraMutVisitor,
 };
 
 use crate::runtime::engine::EngineError;
 
+/// The Runtime visitor.
+///
+/// Strictly used for the implementation of the [`AlgebraMutVisitor`] to alter the logical plan for the runtime
 pub struct RuntimeVisitor {
+    // Default time column used during windowing operations
     pub default_time_column: String,
 }
 
@@ -21,8 +28,12 @@ impl AlgebraMutVisitor for RuntimeVisitor {
     }
 
     fn visit_project_mut(&mut self, project: &mut Project) -> Result<Self::Output, Self::Error> {
-        ProjectExpression { expression: LogicalExpression::parse("_processing_time") , alias: todo!() }
-        project.expression.push(value);
+        // Inject the `_processing_time` field into the projection plan
+        let logical = ProjectExpression {
+            expression: LogicalExpression::from(Expression::Target("_processing_time".to_string())),
+            alias: None,
+        };
+        project.expression.push(logical);
         Ok(())
     }
 
@@ -31,6 +42,7 @@ impl AlgebraMutVisitor for RuntimeVisitor {
     }
 
     fn visit_window_mut(&mut self, window: &mut Window) -> Result<Self::Output, Self::Error> {
+        // Set the default time column
         match window {
             Window::CountWindow { column, size: _ } => {
                 if column.is_none() {

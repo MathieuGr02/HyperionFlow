@@ -36,6 +36,19 @@ pub struct LogicalExpression {
     tree: ArenaTree<Expression>,
 }
 
+impl From<Expression> for LogicalExpression {
+    fn from(value: Expression) -> Self {
+        let mut logical = Self {
+            tree: ArenaTree::new(),
+        };
+
+        let value_ref = logical.tree.add(value);
+        logical.tree.set_root(value_ref);
+
+        logical
+    }
+}
+
 impl LogicalExpression {
     /// Parse logical expression as a query into a [`LogicalExpression`] type
     /// The expression is internally represented by an arena AST

@@ -5,7 +5,7 @@ name = "test"
 # source
 ###################
 [pipelines.source]
-name = "test"
+name = "MQL_SOURCE"
 
 [pipelines.source.consumer]
 type = "kafka"
@@ -41,7 +41,7 @@ type = "json"
 # task
 ###################
 [pipelines.task]
-name = "test_task"
+name = "MQL_TASK"
 
 [pipelines.task.processor]
 query = """
@@ -74,7 +74,7 @@ config = { max = 10 }
 # sink
 ###################
 [pipelines.sink]
-name = "test_sink"
+name = "MQL_SINK"
 
 [pipelines.sink.serializer]
 type = "json"

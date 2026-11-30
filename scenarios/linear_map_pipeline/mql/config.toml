@@ -25,12 +25,11 @@ host = "mongodb"
 port = 27017
 username = "mongodb"
 password = "mongodb"
-database = "test"
-collection = "test_in"
+database = "hyperion"
+collection = "raw"
 
 [pipelines.source.deserializer]
 type = "json"
-config = { }
 
 ###################
 # task
@@ -39,16 +38,21 @@ config = { }
 name = "test_task"
 
 [pipelines.task.processor]
-type = "mongodb"
+query = """
+    FROM MQL(raw)
+    PROJECT id, EXP(value) AS value
+    COUNT_WINDOW(size=10)
+    INTO MQL(processed)
+    """
 
 [pipelines.task.processor.config]
-query = "{ \"$addFields\": { \"value\": { \"$exp\": \"$value\" } } }"
+type = "mongodb"
 host = "mongodb"
 port = 27017
 username = "mongodb"
 password = "mongodb"
-database = "test"
-collection = "test_in"
+database = "hyperion"
+collection = "processed"
 
 [pipelines.task.trigger]
 type = "count_trigger"
@@ -62,7 +66,6 @@ name = "test_sink"
 
 [pipelines.sink.serializer]
 type = "json"
-config = { }
 
 [pipelines.sink.reader]
 type = "mongodb"
@@ -72,8 +75,8 @@ host = "mongodb"
 port = 27017
 username = "mongodb"
 password = "mongodb"
-database = "test"
-collection = "test_out"
+database = "hyperion"
+collection = "processed"
 
 [pipelines.sink.producer]
 type = "kafka"

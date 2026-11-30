@@ -8,6 +8,7 @@ use hyperion_lang::{
 use hyperion_value::Value;
 use mongodb::bson::{self, Binary, Bson, Document, doc};
 use thiserror::Error;
+use tracing::warn;
 
 #[derive(Debug, Error)]
 pub enum MQLError {
@@ -44,8 +45,8 @@ pub struct MQLQuery {
 
 #[derive(Debug)]
 pub struct MQLProject {
-    pub field: Option<String>,
     pub expr: ParameterisedMQLExpression,
+    pub alias: Option<String>,
 }
 
 #[derive(Debug)]
@@ -66,11 +67,10 @@ impl MQLQuery {
 
         let mut document = Document::new();
         for p in self.project.iter() {
-            if let Some(field) = p.field.as_ref() {
+            if let Some(field) = p.alias.as_ref() {
                 document.insert(field.clone(), p.expr.build());
             } else {
                 let s = p.expr.build();
-                dbg!(&s);
                 let s = s.as_str().unwrap(); //.to_string();
                 let s = s.replace("$", "");
                 document.insert(s, 1);
@@ -134,11 +134,12 @@ impl AlgebraFolder for MQLQueryCompiler {
         for expr in project.expression.iter() {
             let param_expr = MQLExpressionCompiler::compile(&expr.expression)?;
             let project_expr = MQLProject {
-                field: expr.alias.clone(),
                 expr: param_expr,
+                alias: expr.alias.clone(),
             };
             input.project.push(project_expr);
         }
+
         Ok(input)
     }
 
@@ -155,9 +156,102 @@ impl AlgebraFolder for MQLQueryCompiler {
     fn fold_window(
         &mut self,
         window: &Window,
-        input: Self::Output,
+        mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
-        todo!()
+        match window {
+            Window::CountWindow {
+                column: opt_column,
+                size,
+            } => {
+                if let Some(column) = opt_column {
+                    let mut param_expr = ParameterisedMQLExpression::new();
+
+                    let lower_target = MQLExpression::Identifier(column.to_owned());
+                    let lower_target_ref = param_expr.tree.add(lower_target);
+
+                    let lower_placeholder = MQLExpression::PlaceHolder(1);
+                    let lower_placeholder_ref = param_expr.tree.add(lower_placeholder);
+
+                    let lower_binary = MQLExpression::Binary {
+                        op: "gte".to_string(),
+                        left: lower_target_ref,
+                        right: lower_placeholder_ref,
+                    };
+                    let lower_binary_ref = param_expr.tree.add(lower_binary);
+
+                    let upper_target = MQLExpression::Identifier(column.to_owned());
+                    let upper_target_ref = param_expr.tree.add(upper_target);
+
+                    let upper_placeholder = MQLExpression::PlaceHolder(2);
+                    let upper_placeholder_ref = param_expr.tree.add(upper_placeholder);
+
+                    let upper_binary = MQLExpression::Binary {
+                        op: "lte".to_string(),
+                        left: upper_target_ref,
+                        right: upper_placeholder_ref,
+                    };
+                    let upper_binary_ref = param_expr.tree.add(upper_binary);
+
+                    let window_expr = MQLExpression::Binary {
+                        op: "and".to_string(),
+                        left: lower_binary_ref,
+                        right: upper_binary_ref,
+                    };
+                    param_expr.tree.add(window_expr);
+                    input.filter = Some(param_expr);
+                    Ok(input)
+                } else {
+                    warn!("No column set for count window. Skipping parsing of count window.");
+                    return Ok(input);
+                }
+            }
+            Window::TumbleWindow {
+                column: opt_column,
+                size,
+            } => {
+                if let Some(column) = opt_column {
+                    let mut param_expr = ParameterisedMQLExpression::new();
+
+                    let lower_target = MQLExpression::Identifier(column.to_owned());
+                    let lower_target_ref = param_expr.tree.add(lower_target);
+
+                    let lower_placeholder = MQLExpression::PlaceHolder(1);
+                    let lower_placeholder_ref = param_expr.tree.add(lower_placeholder);
+
+                    let lower_binary = MQLExpression::Binary {
+                        op: "gte".to_string(),
+                        left: lower_target_ref,
+                        right: lower_placeholder_ref,
+                    };
+                    let lower_binary_ref = param_expr.tree.add(lower_binary);
+
+                    let upper_target = MQLExpression::Identifier(column.to_owned());
+                    let upper_target_ref = param_expr.tree.add(upper_target);
+
+                    let upper_placeholder = MQLExpression::PlaceHolder(2);
+                    let upper_placeholder_ref = param_expr.tree.add(upper_placeholder);
+
+                    let upper_binary = MQLExpression::Binary {
+                        op: "lte".to_string(),
+                        left: upper_target_ref,
+                        right: upper_placeholder_ref,
+                    };
+                    let upper_binary_ref = param_expr.tree.add(upper_binary);
+
+                    let window_expr = MQLExpression::Binary {
+                        op: "and".to_string(),
+                        left: lower_binary_ref,
+                        right: upper_binary_ref,
+                    };
+                    param_expr.tree.add(window_expr);
+                    input.filter = Some(param_expr);
+                    Ok(input)
+                } else {
+                    warn!("No column set for count window. Skipping parsing of count window.");
+                    return Ok(input);
+                }
+            }
+        }
     }
 }
 

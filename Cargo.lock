@@ -983,6 +983,7 @@ dependencies = [
  "hyperion-lang",
  "hyperion-value",
  "neo4rs",
+ "rstest",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

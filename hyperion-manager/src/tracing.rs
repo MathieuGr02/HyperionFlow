@@ -21,7 +21,8 @@ pub fn init_tracing() {
     } else {
         tracing_subscriber::fmt::layer()
             .compact()
-            .with_target(false)
+            .with_thread_names(true)
+            .with_target(true)
             .with_file(false)
             .with_line_number(false)
             .boxed()

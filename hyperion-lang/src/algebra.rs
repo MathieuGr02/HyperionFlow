@@ -113,9 +113,7 @@ pub struct MQLScan {
 }
 
 #[derive(Debug)]
-pub struct CypherScan {
-    pub graph: String,
-}
+pub struct CypherScan {}
 
 #[derive(Debug)]
 pub enum Algebra {

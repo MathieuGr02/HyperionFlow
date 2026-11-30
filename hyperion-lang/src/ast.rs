@@ -199,7 +199,7 @@ impl LogicalPlan {
                 let scan = match identifier.as_rule() {
                     Rule::SQL_IDENTIFIER => StoreScan::SQLScan(SQLScan { table: target }),
                     Rule::MQL_IDENTIFIER => StoreScan::MQLScan(MQLScan { collection: target }),
-                    Rule::CYPHER_IDENTIFIER => StoreScan::CypherScan(CypherScan { graph: target }),
+                    Rule::CYPHER_IDENTIFIER => StoreScan::CypherScan(CypherScan {}),
                     _ => {
                         return Err(ASTError::UnexpectedRule(identifier.as_rule()));
                     }

@@ -70,7 +70,7 @@ mod hyperion_deserialization {
         let v3 = Value::Integer(Integer::from(3));
         let v4 = Value::Integer(Integer::from(4));
         let v5 = Value::Integer(Integer::from(5));
-        let vec_true = vec![v1, v2, v3, v4, v5];
+        let vec_true = [v1, v2, v3, v4, v5];
 
         dbg!(&vec);
 

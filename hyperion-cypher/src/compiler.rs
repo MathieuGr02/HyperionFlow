@@ -128,12 +128,12 @@ impl CypherExpression {
                 Value::Float(float) => format!("{float}"),
                 Value::String(string) => format!("\"{string}\""),
                 // Unsupported currently
-                Value::Bytes(bytes) => todo!(),
-                Value::Timestamp(timestamp) => todo!(),
-                Value::Array(values) => todo!(),
-                Value::Map(map) => todo!(),
-                Value::Node(node) => todo!(),
-                Value::Edge(edge) => todo!(),
+                Value::Bytes(_) => todo!(),
+                Value::Timestamp(_) => todo!(),
+                Value::Array(_) => todo!(),
+                Value::Map(_) => todo!(),
+                Value::Node(_) => todo!(),
+                Value::Edge(_) => todo!(),
             },
             CypherExpression::Identifier(identifier) => identifier.to_owned(),
             CypherExpression::Parentheses(cypher_expression) => {
@@ -151,7 +151,7 @@ impl ExpressionFolder for CypherExpressionCompiler {
     type Output = CypherExpression;
     type Error = CypherError;
 
-    fn fold_escape(&mut self, escape: &String) -> Result<Self::Output, Self::Error> {
+    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error> {
         Ok(CypherExpression::Raw(escape.to_owned()))
     }
 
@@ -159,7 +159,7 @@ impl ExpressionFolder for CypherExpressionCompiler {
         Ok(CypherExpression::Literal(literal.to_owned()))
     }
 
-    fn fold_target(&mut self, target: &String) -> Result<Self::Output, Self::Error> {
+    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
         Ok(CypherExpression::Identifier(target.to_owned()))
     }
 

@@ -27,14 +27,16 @@ pub struct ArenaTree<T> {
     data: Vec<T>,
 }
 
-impl<T> ArenaTree<T> {
-    pub fn new() -> Self {
-        ArenaTree {
+impl<T> Default for ArenaTree<T> {
+    fn default() -> Self {
+        Self {
             root: None,
             data: Vec::new(),
         }
     }
+}
 
+impl<T> ArenaTree<T> {
     /// Add new element to the tree.
     /// Returns the reference of its location in the arena
     pub fn add(&mut self, item: T) -> Ref {

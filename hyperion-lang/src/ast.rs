@@ -31,16 +31,14 @@ pub enum ASTError {
     UnexpectedRule(Rule),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct LogicalExpression {
     tree: ArenaTree<Expression>,
 }
 
 impl From<Expression> for LogicalExpression {
     fn from(value: Expression) -> Self {
-        let mut logical = Self {
-            tree: ArenaTree::new(),
-        };
+        let mut logical = Self::default();
 
         let value_ref = logical.tree.add(value);
         logical.tree.set_root(value_ref);
@@ -62,9 +60,7 @@ impl LogicalExpression {
     }
 
     pub fn parse_pair(pair: Pair<'_, Rule>) -> Result<Self, ASTError> {
-        let mut logical_expr = Self {
-            tree: ArenaTree::new(),
-        };
+        let mut logical_expr = Self::default();
 
         let root = logical_expr.build_expression(pair)?;
         logical_expr.tree.set_root(root);
@@ -144,7 +140,7 @@ impl LogicalExpression {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct LogicalPlan {
     tree: ArenaTree<Algebra>,
 }
@@ -163,9 +159,7 @@ impl LogicalPlan {
             .find(|p| p.as_rule() == Rule::algebra)
             .ok_or(ASTError::MissingRule(Rule::algebra))?;
 
-        let mut logical_plan = Self {
-            tree: ArenaTree::new(),
-        };
+        let mut logical_plan = Self::default();
 
         logical_plan.build_ast(algebra_query)?;
 
@@ -266,7 +260,7 @@ impl LogicalPlan {
                     alg: UnaryAlgebra::Project(Project {
                         expression: project_expressions,
                     }),
-                    input: input,
+                    input,
                 }
             }
             Rule::count_window => {
@@ -386,7 +380,11 @@ impl LogicalPlan {
                         UnaryAlgebra::Window(window) => visitor.visit_window(window),
                     }
                 }
-                Algebra::Binary { alg, left, right } => todo!(),
+                Algebra::Binary {
+                    alg: _,
+                    left: _,
+                    right: _,
+                } => todo!(),
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())
@@ -436,7 +434,7 @@ impl LogicalPlan {
                 UnaryAlgebra::Window(window) => visitor.visit_window_mut(window),
             },
             Some(Algebra::Binary {
-                alg,
+                alg: _,
                 left: _,
                 right: _,
             }) => todo!(),
@@ -475,8 +473,8 @@ impl LogicalPlan {
                 }
                 // Tree node
                 Algebra::Binary { alg, left, right } => {
-                    let inner_left = self.fold_algebra(*left, folder)?;
-                    let inner_right = self.fold_algebra(*right, folder)?;
+                    let _inner_left = self.fold_algebra(*left, folder)?;
+                    let _inner_right = self.fold_algebra(*right, folder)?;
                     match alg {
                         _ => todo!(),
                     }

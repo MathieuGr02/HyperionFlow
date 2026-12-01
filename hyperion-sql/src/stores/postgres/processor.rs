@@ -24,7 +24,7 @@ pub struct PostgreSQLProcessorConfiguration {
     client_config: PostgreSQLConfiguration,
     table: Table,
     #[serde(default)]
-    output_name: String,
+    _output_name: String,
 }
 
 impl Validatable for PostgreSQLProcessorConfiguration {
@@ -50,7 +50,7 @@ impl PostgreSQLProcessor {
         let PostgreSQLProcessorConfiguration {
             client_config,
             mut table,
-            output_name,
+            _output_name: _,
         } = config;
 
         let mut client = PostgreSQLClient::connect(client_config)?;

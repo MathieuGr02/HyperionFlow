@@ -42,7 +42,7 @@ impl QueryBuilder {
 
     pub fn create_table(
         name: impl Into<String>,
-        columns: &Vec<Column>,
+        columns: &[Column],
         if_not_exist: bool,
     ) -> Result<String, SQLError> {
         let name = name.into();

@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, ProjectExpression, StorePrint, StoreScan, Window},
+    algebra::{Filter, Project, StorePrint, StoreScan, Window},
     expression::{BinExpOp, UnExpOp},
     folder::{AlgebraFolder, ExpressionFolder},
 };
@@ -49,7 +49,7 @@ impl SQLQuery {
                 if let Some(alias) = p.alias.as_ref() {
                     format!("{} AS {}", expr, alias)
                 } else {
-                    format!("{expr}")
+                    expr
                 }
             })
             .collect();
@@ -277,11 +277,11 @@ impl SQLExpression {
                 Value::Float(float) => format!("{float}"),
                 Value::String(string) => format!("\"{string}\""),
                 // Unsupported currently
-                Value::Timestamp(timestamp) => format!(""),
-                Value::Array(values) => format!(""),
-                Value::Map(map) => format!(""),
-                Value::Node(node) => format!(""),
-                Value::Edge(edge) => format!(""),
+                Value::Timestamp(_) => todo!(),
+                Value::Array(_) => todo!(),
+                Value::Map(_) => todo!(),
+                Value::Node(_) => todo!(),
+                Value::Edge(_) => todo!(),
             },
             SQLExpression::Parentheses(expr) => {
                 let inner = expr.build(db);
@@ -308,7 +308,7 @@ impl ExpressionFolder for SQLExpressionCompiler {
     type Output = SQLExpression;
     type Error = SQLError;
 
-    fn fold_escape(&mut self, escape: &String) -> Result<Self::Output, Self::Error> {
+    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Raw(escape.to_owned()))
     }
 
@@ -316,7 +316,7 @@ impl ExpressionFolder for SQLExpressionCompiler {
         Ok(SQLExpression::Literal(literal.clone()))
     }
 
-    fn fold_target(&mut self, target: &String) -> Result<Self::Output, Self::Error> {
+    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Identifier(target.to_owned()))
     }
 

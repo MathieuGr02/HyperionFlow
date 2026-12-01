@@ -56,7 +56,7 @@ pub trait ExpressionFolder {
 
     /// Fold of the [`Expression:Escape`] type.
     /// The `Escape` is a leaf node expression
-    fn fold_escape(&mut self, escape: &String) -> Result<Self::Output, Self::Error>;
+    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Literal`] type.
     /// The `Literal` is a leaf node expression
@@ -64,7 +64,7 @@ pub trait ExpressionFolder {
 
     /// Fold of the [`Expression::Target`] type.
     /// The `Target` is a leaf node expression
-    fn fold_target(&mut self, target: &String) -> Result<Self::Output, Self::Error>;
+    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Unary`] type.
     fn fold_unary_expression(

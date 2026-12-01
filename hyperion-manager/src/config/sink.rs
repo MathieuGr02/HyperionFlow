@@ -16,7 +16,6 @@ use crate::config::comm::{ControlChannelSender, EventChannelReceiver};
 use crate::config::producer::Producer;
 use crate::{
     config::{
-        comm::ChannelReceiver,
         producer::ProducerConfig,
         reader::{Reader, ReaderConfig},
         serializer::SerializerType,

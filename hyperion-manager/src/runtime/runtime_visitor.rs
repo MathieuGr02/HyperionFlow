@@ -19,11 +19,11 @@ impl AlgebraMutVisitor for RuntimeVisitor {
     type Output = ();
     type Error = EngineError;
 
-    fn visit_scan_mut(&mut self, scan: &mut StoreScan) -> Result<Self::Output, Self::Error> {
+    fn visit_scan_mut(&mut self, _scan: &mut StoreScan) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 
-    fn visit_print_mut(&mut self, print: &mut StorePrint) -> Result<Self::Output, Self::Error> {
+    fn visit_print_mut(&mut self, _print: &mut StorePrint) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 
@@ -37,7 +37,7 @@ impl AlgebraMutVisitor for RuntimeVisitor {
         Ok(())
     }
 
-    fn visit_filter_mut(&mut self, filter: &mut Filter) -> Result<Self::Output, Self::Error> {
+    fn visit_filter_mut(&mut self, _filter: &mut Filter) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 

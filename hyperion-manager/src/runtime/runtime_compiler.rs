@@ -22,13 +22,13 @@ impl AlgebraFolder for RuntimeCompiler {
     type Output = RuntimeAlgebra;
     type Error = EngineError;
 
-    fn fold_scan(&mut self, scan: &StoreScan) -> Result<Self::Output, Self::Error> {
+    fn fold_scan(&mut self, _scan: &StoreScan) -> Result<Self::Output, Self::Error> {
         Ok(RuntimeAlgebra { trigger_type: None })
     }
 
     fn fold_print(
         &mut self,
-        print: &StorePrint,
+        _print: &StorePrint,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         Ok(input)
@@ -36,7 +36,7 @@ impl AlgebraFolder for RuntimeCompiler {
 
     fn fold_project(
         &mut self,
-        project: &Project,
+        _project: &Project,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         Ok(input)
@@ -44,7 +44,7 @@ impl AlgebraFolder for RuntimeCompiler {
 
     fn fold_filter(
         &mut self,
-        filter: &Filter,
+        _filter: &Filter,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         Ok(input)
@@ -60,7 +60,7 @@ impl AlgebraFolder for RuntimeCompiler {
             Window::CountWindow { size, column: _ } => {
                 TriggerType::CountTrigger(CountTrigger::new(size.as_i64() as usize))
             }
-            Window::TumbleWindow { column, size } => todo!(),
+            Window::TumbleWindow { column: _, size: _ } => todo!(),
         };
         input.trigger_type = Some(trigger);
         Ok(input)

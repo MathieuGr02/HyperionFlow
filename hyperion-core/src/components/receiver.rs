@@ -1,7 +1,5 @@
 use thiserror::Error;
 
-use crate::message::event::EventMessage;
-
 #[derive(Debug, Error)]
 pub enum ReceiverError {
     #[error("{0}")]

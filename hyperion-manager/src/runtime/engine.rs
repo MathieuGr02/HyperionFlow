@@ -71,7 +71,7 @@ impl Engine {
         }
 
         Engine {
-            manager: ThreadManager::new(),
+            manager: ThreadManager::default(),
             config,
         }
     }

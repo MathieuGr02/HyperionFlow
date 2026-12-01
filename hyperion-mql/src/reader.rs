@@ -27,7 +27,7 @@ impl Validatable for MongoDBReaderConfiguration {
 }
 
 pub struct MongoDBReader {
-    client: MongoDBClient,
+    _client: MongoDBClient,
     collection: Collection<Value>,
 }
 
@@ -44,7 +44,10 @@ impl MongoDBReader {
         let database = client.mgclient.database(&database);
         let collection = database.collection(&collection);
 
-        Ok(MongoDBReader { client, collection })
+        Ok(MongoDBReader {
+            _client: client,
+            collection,
+        })
     }
 }
 

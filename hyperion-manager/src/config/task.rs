@@ -10,8 +10,7 @@ use serde::Deserialize;
 use crate::{
     config::{
         comm::{
-            ChannelReceiver, ChannelSender, ControlChannelReceiver, ControlChannelSender,
-            EventChannelReceiver, EventChannelSender,
+            ControlChannelReceiver, ControlChannelSender, EventChannelReceiver, EventChannelSender,
         },
         processor::{Processor, ProcessorConfig, ProcessorConfigType},
         trigger::TriggerType,

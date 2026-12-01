@@ -1,5 +1,4 @@
 use hyperion_core::components::store::error::StoreError;
-use hyperion_lang::ast::ASTError;
 use thiserror::Error;
 
 use crate::compiler::MQLError;

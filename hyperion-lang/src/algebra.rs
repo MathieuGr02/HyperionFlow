@@ -22,7 +22,6 @@ use hyperion_value::Integer;
 
 use crate::{arena_tree::Ref, ast::LogicalExpression};
 
-///
 #[derive(Debug)]
 pub enum UnaryAlgebra {
     Filter(Filter),

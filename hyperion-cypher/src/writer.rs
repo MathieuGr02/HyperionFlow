@@ -78,7 +78,7 @@ impl StoreWriter for Neo4jWriter {
 
         self.client
             .execute(query, "v", bolt_value)
-            .map_err(|e| StoreError::WriteError(e.to_string()).into())?;
+            .map_err(|e| StoreError::WriteError(e.to_string()))?;
 
         Ok(())
     }

@@ -27,7 +27,7 @@ impl Validatable for MongoDBWriterConfiguration {
 }
 
 pub struct MongoDBWriter {
-    client: MongoDBClient,
+    _client: MongoDBClient,
     collection: Collection<Value>,
 }
 
@@ -43,7 +43,10 @@ impl MongoDBWriter {
         let database = client.mgclient.database(&database);
         let collection = database.collection(&collection);
 
-        Ok(MongoDBWriter { client, collection })
+        Ok(MongoDBWriter {
+            _client: client,
+            collection,
+        })
     }
 
     pub fn process_datamessage(m: &mut DataMessage) {
@@ -57,7 +60,7 @@ impl StoreWriter for MongoDBWriter {
     fn write(&mut self, mut item: DataMessage) -> Result<(), StoreError> {
         Self::process_datamessage(&mut item);
 
-        let insert = self
+        let _ = self
             .collection
             .insert_one(item.value)
             .run()
@@ -74,7 +77,7 @@ impl StoreWriter for MongoDBWriter {
             })
             .collect();
 
-        let res = self
+        let _ = self
             .collection
             .insert_many(data)
             .run()

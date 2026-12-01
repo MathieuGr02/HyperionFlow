@@ -54,7 +54,7 @@ impl Checkpoint {
 
         let data = fs::read_to_string(&self.ckpt_file)?;
         let source_event_position =
-            serde_json::from_str(&data).map_err(|e| CheckpointError::DeserializationError(e))?;
+            serde_json::from_str(&data).map_err(CheckpointError::DeserializationError)?;
 
         Ok(source_event_position)
     }
@@ -63,8 +63,7 @@ impl Checkpoint {
     ///
     /// Writes to the file `parent_path`/`name`.hypckpt.
     pub fn write_checkpoint(&self, position: &Position) -> Result<(), CheckpointError> {
-        let s =
-            serde_json::to_string(position).map_err(|e| CheckpointError::SerializationError(e))?;
+        let s = serde_json::to_string(position).map_err(CheckpointError::SerializationError)?;
 
         // First create a tmp file with the new event position and then rename ...hypckpt.tmp to ...hypckpt
         self.write_tmp_file(s)?;

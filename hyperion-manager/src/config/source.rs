@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::{
     config::{
-        comm::{ChannelSender, ControlChannelReceiver, EventChannelSender},
+        comm::{ControlChannelReceiver, EventChannelSender},
         consumer::{Consumer, ConsumerConfig},
         deserializer::DeserializerType,
         writer::{Writer, WriterConfig},

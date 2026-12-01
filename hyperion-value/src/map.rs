@@ -13,17 +13,9 @@ use delegate::delegate;
 
 use crate::value::Value;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Map {
     inner: HashMap<String, Value>,
-}
-
-impl Default for Map {
-    fn default() -> Self {
-        Self {
-            inner: Default::default(),
-        }
-    }
 }
 
 impl From<HashMap<String, Value>> for Map {
@@ -58,6 +50,7 @@ impl Map {
             pub fn iter(&self) -> Iter<'_, String, Value>;
             pub fn remove<Q>(&mut self, k: &Q) -> Option<Value> where Q: Hash + Eq + ?Sized, String: Borrow<Q>;
             pub fn len(&self) -> usize;
+            pub fn is_empty(&self) -> bool;
         }
     }
 }

@@ -30,7 +30,7 @@ impl Validatable for MongoDBProcessorConfiguration {
 }
 
 pub struct MongoDBProcessor {
-    client: MongoDBClient,
+    _client: MongoDBClient,
     collection: Collection<serde_json::Value>,
     aggregate: Vec<Document>,
 }
@@ -43,7 +43,7 @@ impl MongoDBProcessor {
         let MongoDBProcessorConfiguration {
             client_config,
             database,
-            collection,
+            collection: _,
         } = config;
 
         let client = MongoDBClient::connect(client_config)?;
@@ -54,7 +54,7 @@ impl MongoDBProcessor {
         let collection = database.collection(&collection_name);
 
         Ok(MongoDBProcessor {
-            client,
+            _client: client,
             collection,
             aggregate,
         })
@@ -63,8 +63,8 @@ impl MongoDBProcessor {
 
 impl StoreProcessor<Range> for MongoDBProcessor {
     fn process(&mut self, m: ProcessMessage<Range>) -> Result<(), StoreError> {
-        let from = m.data.lower();
-        let to = m.data.upper();
+        let _from = m.data.lower();
+        let _to = m.data.upper();
 
         /*let pipeline = vec![
             doc! { "$match": { "_processing_time": { "$gte": from.as_i64_ref(), "$lte": to.as_i64_ref() } } },

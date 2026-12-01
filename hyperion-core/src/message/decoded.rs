@@ -19,7 +19,7 @@ impl DecodedMessage {
             DataMessage {
                 key: self.key.clone(),
                 value: self.value,
-                time: self.ingestion_time.clone(),
+                time: self.ingestion_time,
             },
             EventMessage {
                 key: self.key,

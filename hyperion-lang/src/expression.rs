@@ -34,10 +34,14 @@ impl Expression {
     pub fn get_type(&self) -> ExpressionType {
         match self {
             Expression::Escape(_) => ExpressionType::Escape,
-            Expression::Literal(value) => ExpressionType::Literal,
+            Expression::Literal(_) => ExpressionType::Literal,
             Expression::Target(_) => ExpressionType::Target,
-            Expression::UnaryExpression { op, value } => ExpressionType::UnaryExpression,
-            Expression::BinaryExpression { op, left, right } => ExpressionType::BinaryExpression,
+            Expression::UnaryExpression { op: _, value: _ } => ExpressionType::UnaryExpression,
+            Expression::BinaryExpression {
+                op: _,
+                left: _,
+                right: _,
+            } => ExpressionType::BinaryExpression,
         }
     }
 }

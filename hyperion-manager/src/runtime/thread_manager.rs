@@ -46,14 +46,16 @@ pub struct ThreadManager<T> {
     threads: HashMap<String, ThreadObject<T>>,
 }
 
-impl<T: Send + 'static> ThreadManager<T> {
-    pub fn new() -> Self {
+impl<T: Send + 'static> Default for ThreadManager<T> {
+    fn default() -> Self {
         ThreadManager {
             configs: HashMap::new(),
             threads: HashMap::new(),
         }
     }
+}
 
+impl<T: Send + 'static> ThreadManager<T> {
     fn spawn_thread(
         mut runnable: Box<dyn Runnable<Output = T>>,
         name: String,
@@ -94,8 +96,7 @@ impl<T: Send + 'static> ThreadManager<T> {
         if self.configs.contains_key(&name) {
             return Err(ThreadManagerError::NameConflict(name));
         }
-        self.configs
-            .insert(name.clone(), ThreadConfig { runnable: runnable });
+        self.configs.insert(name.clone(), ThreadConfig { runnable });
 
         Ok(())
     }
@@ -109,7 +110,7 @@ impl<T: Send + 'static> ThreadManager<T> {
     pub fn start_threads(&mut self, names: &[&str]) -> Result<(), ThreadManagerError> {
         let mut rollback_buffer: Vec<String> = Vec::new();
 
-        for name in names.into_iter() {
+        for name in names.iter() {
             let res = self.start_thread(name);
             if res.is_err() {
                 for name in rollback_buffer.iter() {

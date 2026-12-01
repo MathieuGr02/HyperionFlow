@@ -2,8 +2,6 @@ mod common;
 
 #[cfg(test)]
 mod escaper_parse {
-    use hyperion_lang::parser::LangParser;
-    use pest::Parser;
     use rstest::rstest;
 
     use crate::common::{assert_parse_equal, assert_parse_err};

@@ -161,7 +161,7 @@ impl AlgebraFolder for MQLQueryCompiler {
         match window {
             Window::CountWindow {
                 column: opt_column,
-                size,
+                size: _,
             } => {
                 if let Some(column) = opt_column {
                     let mut param_expr = ParameterisedMQLExpression::new();
@@ -207,7 +207,7 @@ impl AlgebraFolder for MQLQueryCompiler {
             }
             Window::TumbleWindow {
                 column: opt_column,
-                size,
+                size: _,
             } => {
                 if let Some(column) = opt_column {
                     let mut param_expr = ParameterisedMQLExpression::new();
@@ -276,7 +276,7 @@ pub struct ParameterisedMQLExpression {
 impl ParameterisedMQLExpression {
     pub fn new() -> Self {
         Self {
-            tree: ArenaTree::new(),
+            tree: ArenaTree::default(),
             placeholders: Vec::new(),
         }
     }
@@ -350,7 +350,7 @@ impl ExpressionFolder for MQLExpressionCompiler {
     type Output = Ref;
     type Error = MQLError;
 
-    fn fold_escape(&mut self, escape: &String) -> Result<Self::Output, Self::Error> {
+    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error> {
         let doc = bson::to_document(escape).map_err(|e| MQLError::Custom(e.to_string()))?;
         let expr = MQLExpression::Raw(doc);
         let index = self.expr.tree.add(expr);
@@ -369,11 +369,11 @@ impl ExpressionFolder for MQLExpressionCompiler {
             Value::Integer(integer) => Bson::Int64(integer.as_i64()),
             Value::Float(float) => Bson::Double(float.as_f64()),
             Value::String(string) => Bson::String(string.to_owned()),
-            Value::Timestamp(timestamp) => todo!(),
-            Value::Array(values) => todo!(),
-            Value::Map(map) => todo!(),
-            Value::Node(node) => todo!(),
-            Value::Edge(edge) => todo!(),
+            Value::Timestamp(_) => todo!(),
+            Value::Array(_) => todo!(),
+            Value::Map(_) => todo!(),
+            Value::Node(_) => todo!(),
+            Value::Edge(_) => todo!(),
         };
 
         let expr = MQLExpression::Literal(b);
@@ -382,7 +382,7 @@ impl ExpressionFolder for MQLExpressionCompiler {
         Ok(index)
     }
 
-    fn fold_target(&mut self, target: &String) -> Result<Self::Output, Self::Error> {
+    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
         let expr = MQLExpression::Identifier(target.to_owned());
         let index = self.expr.tree.add(expr);
 

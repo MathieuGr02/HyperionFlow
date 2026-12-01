@@ -32,7 +32,7 @@ impl TryFrom<Map> for Node {
         };
 
         Ok(Node {
-            id: id,
+            id,
             labels,
             value: values,
         })

@@ -1,3 +1,4 @@
+pub mod control_message;
 pub mod data;
 pub mod decoded;
 pub mod encoded;

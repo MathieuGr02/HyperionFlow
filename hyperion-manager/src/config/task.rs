@@ -9,7 +9,10 @@ use serde::Deserialize;
 
 use crate::{
     config::{
-        comm::{EventChannelReceiver, EventChannelSender},
+        comm::{
+            ChannelReceiver, ChannelSender, ControlChannelReceiver, ControlChannelSender,
+            EventChannelReceiver, EventChannelSender,
+        },
         processor::{Processor, ProcessorConfig, ProcessorConfigType},
         trigger::TriggerType,
     },
@@ -41,8 +44,10 @@ impl TaskConfig {
     pub fn build(
         self,
         checkpoint_path: &PathBuf,
-        receiver: EventChannelReceiver,
-        sender: EventChannelSender,
+        control_receiver: ControlChannelReceiver,
+        control_sender: ControlChannelSender,
+        event_receiver: EventChannelReceiver,
+        event_sender: EventChannelSender,
         trigger: TriggerType,
         plan: &LogicalPlan,
     ) -> Result<(String, RuntimeTask), EngineError> {
@@ -64,8 +69,16 @@ impl TaskConfig {
             ),
         };
         let checkpoint = Checkpoint::new(checkpoint_path, self.name.clone());
-        let task = RuntimeTask::new(operator, sender, receiver, trigger, checkpoint)
-            .map_err(|_| EngineError::ConnectionError("Error building runtime task".to_string()))?;
+        let task = RuntimeTask::new(
+            operator,
+            control_receiver,
+            event_sender,
+            event_receiver,
+            control_sender,
+            trigger,
+            checkpoint,
+        )
+        .map_err(|_| EngineError::ConnectionError("Error building runtime task".to_string()))?;
 
         Ok((self.name, task))
     }

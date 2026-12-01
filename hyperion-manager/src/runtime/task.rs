@@ -4,14 +4,23 @@ use hyperion_core::components::{component::Component, task::Task};
 
 use crate::{
     config::{
-        comm::{EventChannelReceiver, EventChannelSender},
+        comm::{
+            ControlChannelReceiver, ControlChannelSender, EventChannelReceiver, EventChannelSender,
+        },
         processor::Processor,
         trigger::TriggerType,
     },
     runtime::{engine::EngineError, runnable::Runnable},
 };
 
-pub type RuntimeTask = Task<EventChannelSender, EventChannelReceiver, Processor, TriggerType>;
+pub type RuntimeTask = Task<
+    ControlChannelReceiver,
+    EventChannelSender,
+    EventChannelReceiver,
+    ControlChannelSender,
+    Processor,
+    TriggerType,
+>;
 
 impl Runnable for RuntimeTask {
     type Output = Result<(), EngineError>;

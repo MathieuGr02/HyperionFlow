@@ -8,48 +8,52 @@ use thiserror::Error;
 use tracing::{error, trace};
 
 use crate::{
-    components::{component::Component, log::checkpoint::Checkpoint},
+    components::{component::Component, log::checkpoint::Checkpoint, sender::Sender},
+    message::{control_message::ControlMessage, event::EventMessage},
     serializer::Serializer,
 };
 use crate::{
-    components::{
-        event::producer::EventProducer, receiver::EventReceiver, store::reader::StoreReader,
-    },
+    components::{event::producer::EventProducer, receiver::Receiver, store::reader::StoreReader},
     message::read::ReadMessage,
 };
 
 #[derive(Debug, Error)]
 pub enum SinkError {}
 
-pub struct Sink<ER, R, S, EP>
+pub struct Sink<SS, SR, R, S, EP>
 where
-    ER: EventReceiver,
+    SS: Sender<ControlMessage>,
+    SR: Receiver<Vec<EventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
 {
-    receiver: ER,
+    sender: SS,
+    receiver: SR,
     reader: R,
     serializer: S,
     producer: EP,
     checkpoint: Checkpoint,
 }
 
-impl<ER, R, S, EP> Sink<ER, R, S, EP>
+impl<SS, SR, R, S, EP> Sink<SS, SR, R, S, EP>
 where
-    ER: EventReceiver,
+    SS: Sender<ControlMessage>,
+    SR: Receiver<Vec<EventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
 {
     pub fn new(
-        receiver: ER,
+        sender: SS,
+        receiver: SR,
         reader: R,
         serializer: S,
         producer: EP,
         checkpoint: Checkpoint,
     ) -> Result<Self, ()> {
         Ok(Sink {
+            sender,
             receiver,
             reader,
             serializer,
@@ -59,9 +63,10 @@ where
     }
 }
 
-impl<ER, R, S, EP> Component for Sink<ER, R, S, EP>
+impl<SS, SR, R, S, EP> Component for Sink<SS, SR, R, S, EP>
 where
-    ER: EventReceiver,
+    SS: Sender<ControlMessage>,
+    SR: Receiver<Vec<EventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,

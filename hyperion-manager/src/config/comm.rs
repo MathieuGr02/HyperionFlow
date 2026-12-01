@@ -1,31 +1,37 @@
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::mpsc::SyncSender;
 
 use hyperion_core::{
     components::{
-        receiver::{EventReceiver, ReceiverError},
-        sender::{EventSender, SenderError},
+        receiver::{Receiver, ReceiverError},
+        sender::{Sender, SenderError},
     },
-    message::event::EventMessage,
+    message::{control_message::ControlMessage, event::EventMessage},
 };
 
-pub struct EventChannelSender {
-    pub sender: SyncSender<Vec<EventMessage>>,
+pub type EventChannelSender = ChannelSender<Vec<EventMessage>>;
+pub type ControlChannelSender = ChannelSender<ControlMessage>;
+
+pub struct ChannelSender<T> {
+    pub sender: SyncSender<T>,
 }
 
-impl EventSender for EventChannelSender {
-    fn send(&self, m: Vec<EventMessage>) -> Result<(), SenderError> {
+impl<T> Sender<T> for ChannelSender<T> {
+    fn send(&self, m: T) -> Result<(), SenderError> {
         self.sender
             .send(m)
             .map_err(|e| SenderError::Custom(e.to_string()))
     }
 }
 
-pub struct EventChannelReceiver {
-    pub receiver: Receiver<Vec<EventMessage>>,
+pub type EventChannelReceiver = ChannelReceiver<Vec<EventMessage>>;
+pub type ControlChannelReceiver = ChannelReceiver<ControlMessage>;
+
+pub struct ChannelReceiver<T> {
+    pub receiver: std::sync::mpsc::Receiver<T>,
 }
 
-impl EventReceiver for EventChannelReceiver {
-    fn receive(&self) -> Result<Vec<EventMessage>, ReceiverError> {
+impl<T> Receiver<T> for ChannelReceiver<T> {
+    fn receive(&self) -> Result<T, ReceiverError> {
         self.receiver
             .recv()
             .map_err(|e| ReceiverError::Custom(e.to_string()))

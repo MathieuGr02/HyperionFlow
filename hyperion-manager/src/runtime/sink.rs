@@ -4,12 +4,16 @@ use hyperion_core::components::{component::Component, sink::Sink};
 
 use crate::{
     config::{
-        comm::EventChannelReceiver, producer::Producer, reader::Reader, serializer::SerializerType,
+        comm::{ControlChannelSender, EventChannelReceiver},
+        producer::Producer,
+        reader::Reader,
+        serializer::SerializerType,
     },
     runtime::{engine::EngineError, runnable::Runnable},
 };
 
-pub type RuntimeSink = Sink<EventChannelReceiver, Reader, SerializerType, Producer>;
+pub type RuntimeSink =
+    Sink<ControlChannelSender, EventChannelReceiver, Reader, SerializerType, Producer>;
 
 impl Runnable for RuntimeSink {
     type Output = Result<(), EngineError>;

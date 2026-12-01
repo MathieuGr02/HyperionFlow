@@ -10,7 +10,7 @@ use tracing::{debug, error};
 
 use crate::{
     config::{
-        comm::{EventChannelReceiver, EventChannelSender},
+        comm::{ChannelReceiver, ChannelSender},
         engine::EngineConfig,
         pipeline::PipelineConfig,
     },
@@ -76,12 +76,9 @@ impl Engine {
         }
     }
 
-    fn build_channel(bound: usize) -> (EventChannelSender, EventChannelReceiver) {
+    fn build_channel<T>(bound: usize) -> (ChannelSender<T>, ChannelReceiver<T>) {
         let (sender, receiver) = mpsc::sync_channel(bound);
-        (
-            EventChannelSender { sender },
-            EventChannelReceiver { receiver },
-        )
+        (ChannelSender { sender }, ChannelReceiver { receiver })
     }
 
     pub fn setup_pipeline(&mut self, config: PipelineConfig) -> Result<(), EngineError> {
@@ -91,14 +88,25 @@ impl Engine {
 
         debug!("Building pipeline configuration: {}", config.name);
 
-        let (source_sender, task_receiver) = Self::build_channel(self.config.channel_size);
-        let (task_sender, sink_receiver) = Self::build_channel(self.config.channel_size);
+        let (source_event_sender, task_event_receiver) =
+            Self::build_channel(self.config.channel_size);
+
+        let (task_control_sender, source_control_receiver) =
+            Self::build_channel(self.config.channel_size);
+
+        let (sink_control_sender, task_control_receiver) =
+            Self::build_channel(self.config.channel_size);
+
+        let (task_event_sender, sink_event_receiver) =
+            Self::build_channel(self.config.channel_size);
 
         debug!("Building source configuration: {}", config.source.name);
 
-        let (source_name, source) = config
-            .source
-            .build(&self.config.checkpoint_path, source_sender)?;
+        let (source_name, source) = config.source.build(
+            &self.config.checkpoint_path,
+            source_event_sender,
+            source_control_receiver,
+        )?;
 
         debug!("Building task configuration: {}", config.task.name);
 
@@ -118,17 +126,21 @@ impl Engine {
 
         let (task_name, task) = config.task.build(
             &self.config.checkpoint_path,
-            task_receiver,
-            task_sender,
+            task_control_receiver,
+            task_control_sender,
+            task_event_receiver,
+            task_event_sender,
             runtime.trigger_type.unwrap(),
             &plan,
         )?;
 
         debug!("Building sink configuration: {}", config.sink.name);
 
-        let (sink_name, sink) = config
-            .sink
-            .build(&self.config.checkpoint_path, sink_receiver)?;
+        let (sink_name, sink) = config.sink.build(
+            &self.config.checkpoint_path,
+            sink_event_receiver,
+            sink_control_sender,
+        )?;
 
         debug!("Adding pipeline configurations to thread manager");
 

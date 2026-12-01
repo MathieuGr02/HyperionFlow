@@ -12,10 +12,11 @@ use hyperion_mql::reader::MongoDBReader;
 #[cfg(feature = "sql")]
 use hyperion_sql::stores::postgres::reader::PostgreSQLReader;
 
+use crate::config::comm::{ControlChannelSender, EventChannelReceiver};
 use crate::config::producer::Producer;
 use crate::{
     config::{
-        comm::EventChannelReceiver,
+        comm::ChannelReceiver,
         producer::ProducerConfig,
         reader::{Reader, ReaderConfig},
         serializer::SerializerType,
@@ -46,6 +47,7 @@ impl SinkConfig {
         self,
         checkpoint_path: &PathBuf,
         receiver: EventChannelReceiver,
+        sender: ControlChannelSender,
     ) -> Result<(String, RuntimeSink), EngineError> {
         let reader = match self.reader {
             #[cfg(feature = "sql")]
@@ -74,8 +76,15 @@ impl SinkConfig {
         };
 
         let checkpoint = Checkpoint::new(checkpoint_path, self.name.clone());
-        let sink = RuntimeSink::new(receiver, reader, self.serializer, producer, checkpoint)
-            .map_err(|_| EngineError::ConnectionError("Error building runtime sink".to_string()))?;
+        let sink = RuntimeSink::new(
+            sender,
+            receiver,
+            reader,
+            self.serializer,
+            producer,
+            checkpoint,
+        )
+        .map_err(|_| EngineError::ConnectionError("Error building runtime sink".to_string()))?;
 
         Ok((self.name, sink))
     }

@@ -8,6 +8,6 @@ pub enum ReceiverError {
     Custom(String),
 }
 
-pub trait EventReceiver {
-    fn receive(&self) -> Result<Vec<EventMessage>, ReceiverError>;
+pub trait Receiver<T> {
+    fn receive(&self) -> Result<T, ReceiverError>;
 }

@@ -11,11 +11,12 @@ use crate::{
         component::Component,
         event::{consumer::EventConsumer, error::EventError},
         log::checkpoint::{Checkpoint, CheckpointError},
-        sender::EventSender,
+        receiver::Receiver,
+        sender::Sender,
         store::{error::StoreError, writer::StoreWriter},
     },
     deserializer::{DeserializationError, Deserializer},
-    message::{data::DataMessage, event::EventMessage},
+    message::{control_message::ControlMessage, data::DataMessage, event::EventMessage},
 };
 
 #[derive(Debug, Error)]
@@ -34,44 +35,49 @@ pub enum SourceError {
 
 /// The [Source] is a generic construct acting as the entry point of data from an external event source into the engine.
 #[derive(Debug)]
-pub struct Source<C, W, D, S> {
+pub struct Source<C, W, D, TS, TR> {
     consumer: C,
     deserializer: D,
     writer: W,
-    sender: S,
+    target_sender: TS,
+    target_receiver: TR,
     checkpoint: Checkpoint,
 }
 
-impl<C, W, D, S> Source<C, W, D, S>
+impl<C, W, D, TS, TR> Source<C, W, D, TS, TR>
 where
     C: EventConsumer,
     D: Deserializer,
     W: StoreWriter,
-    S: EventSender,
+    TS: Sender<Vec<EventMessage>>,
+    TR: Receiver<ControlMessage>,
 {
     pub fn new(
         external: C,
         internal: W,
         deserializer: D,
-        sender: S,
+        sender: TS,
+        receiver: TR,
         checkpoint: Checkpoint,
     ) -> Result<Self, ()> {
         Ok(Source {
             consumer: external,
             writer: internal,
             deserializer: deserializer,
-            sender,
+            target_sender: sender,
+            target_receiver: receiver,
             checkpoint,
         })
     }
 }
 
-impl<C, W, D, S> Component for Source<C, W, D, S>
+impl<C, W, D, TS, TR> Component for Source<C, W, D, TS, TR>
 where
     C: EventConsumer,
     D: Deserializer,
     W: StoreWriter,
-    S: EventSender,
+    TS: Sender<Vec<EventMessage>>,
+    TR: Receiver<ControlMessage>,
 {
     type Output = ();
     type Error = SourceError;
@@ -145,7 +151,7 @@ where
                 }
 
                 // Send event messages to next component
-                if let Err(e) = self.sender.send(events) {
+                if let Err(e) = self.target_sender.send(events) {
                     error!(error = %e, "Error while sending event message");
                 }
             }

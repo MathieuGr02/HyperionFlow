@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use crate::{
     config::{
-        comm::EventChannelSender,
+        comm::{ChannelSender, ControlChannelReceiver, EventChannelSender},
         consumer::{Consumer, ConsumerConfig},
         deserializer::DeserializerType,
         writer::{Writer, WriterConfig},
@@ -77,14 +77,20 @@ impl SourceConfig {
         self,
         checkpoint_path: &PathBuf,
         sender: EventChannelSender,
+        receiver: ControlChannelReceiver,
     ) -> Result<(String, RuntimeSource), EngineError> {
         let external = Self::build_external(self.consumer)?;
         let internal = Self::build_writer(self.writer)?;
         let checkpoint = Checkpoint::new(checkpoint_path, self.name.clone());
-        let source = RuntimeSource::new(external, internal, self.deserializer, sender, checkpoint)
-            .map_err(|_| {
-                EngineError::ConnectionError("Error building runtime source".to_string())
-            })?;
+        let source = RuntimeSource::new(
+            external,
+            internal,
+            self.deserializer,
+            sender,
+            receiver,
+            checkpoint,
+        )
+        .map_err(|_| EngineError::ConnectionError("Error building runtime source".to_string()))?;
         Ok((self.name, source))
     }
 }

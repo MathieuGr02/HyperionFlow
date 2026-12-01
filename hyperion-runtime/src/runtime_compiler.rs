@@ -5,7 +5,7 @@ use hyperion_lang::{
 
 use crate::{
     config::trigger::{CountTrigger, TriggerType},
-    runtime::engine::EngineError,
+    engine::EngineError,
 };
 
 /// The Runtime compiler.

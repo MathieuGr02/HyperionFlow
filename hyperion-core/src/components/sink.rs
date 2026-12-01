@@ -12,12 +12,10 @@ use crate::{
     serializer::Serializer,
 };
 use crate::{
-    components::{
-        event::producer::EventProducer, receiver::EventReceiver, store::reader::StoreReader,
-    },
+    components::{event::producer::EventProducer, receiver::Receiver, store::reader::StoreReader},
     message::read::ReadMessage,
 };
-
+/*
 #[derive(Debug, Error)]
 pub enum SinkError {}
 
@@ -128,3 +126,4 @@ where
         Ok(())
     }
 }
+*/

@@ -8,6 +8,6 @@ pub enum SenderError {
     Custom(String),
 }
 
-pub trait EventSender {
-    fn send(&self, m: Vec<EventMessage>) -> Result<(), SenderError>;
+pub trait Sender<T> {
+    fn send(&self, m: T) -> Result<(), SenderError>;
 }

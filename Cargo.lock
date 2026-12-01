@@ -1022,7 +1022,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "hyperion-manager"
+name = "hyperion-mql"
+version = "0.1.0"
+dependencies = [
+ "hyperion-core",
+ "hyperion-lang",
+ "hyperion-value",
+ "mongodb",
+ "rstest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "hyperion-runtime"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -1037,22 +1053,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "toml",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "hyperion-mql"
-version = "0.1.0"
-dependencies = [
- "hyperion-core",
- "hyperion-lang",
- "hyperion-value",
- "mongodb",
- "rstest",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
 ]

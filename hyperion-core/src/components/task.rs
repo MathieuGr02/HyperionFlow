@@ -1,21 +1,90 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
-use thiserror::Error;
-use tracing::{Level, error, info, span, trace};
+use tracing::error;
 
 use crate::components::{
-    component::Component,
-    log::checkpoint::Checkpoint,
-    receiver::EventReceiver,
-    sender::EventSender,
-    store::processor::StoreProcessor,
-    trigger::{Trigger, TriggerAction},
+    component::{Component, ComponentContext, ControlMessage, DefaultComponentContext},
+    receiver::Receiver,
+    sender::Sender,
+    store::error,
 };
 
-#[derive(Debug, Error)]
+/// The TaskComponent type.
+///
+/// Represents a component inside a graph, i.e. ... A <=> B <=> C ..., where B is the IC receiving data from A and sending data to C.
+pub struct InternalComponent<
+    T: Component,
+    SS,
+    SR,
+    TS,
+    TR,
+    Ctx: ComponentContext = DefaultComponentContext,
+> {
+    pub component: T,
+
+    // S/R to A
+    source_sender: SS,
+    source_receiver: SR,
+
+    // S/R to C
+    target_sender: TS,
+    target_receiver: TR,
+    ctx: Ctx,
+}
+
+impl<T, SS, SR, TS, TR, Ctx> InternalComponent<T, SS, SR, TS, TR, Ctx>
+where
+    T: Component,
+    SS: Sender<ControlMessage>,
+    SR: Receiver<T::Input>,
+    TS: Sender<T::Output>,
+    TR: Receiver<ControlMessage>,
+    Ctx: ComponentContext,
+{
+    pub fn run(&mut self) -> Result<(), T::Error> {
+        self.component.on_start()?;
+
+        loop {
+            if self.ctx.is_shutdown() {
+                break;
+            }
+
+            let res = self.source_receiver.receive();
+            let data = match res {
+                Ok(data) => data,
+                Err(e) => {
+                    error!(error = %e, "Error receiving");
+                    continue;
+                }
+            };
+
+            let res = self.component.on_batch(data);
+            let (data, control) = match res {
+                Ok((data, control)) => (data, control),
+                Err(e) => {
+                    error!(error = %e, "Error calling component");
+                    continue;
+                }
+            };
+
+            let res = self.component.on_control(control);
+            if let Err(e) = res {
+                error!(error = %e, "Error on control");
+                continue;
+            }
+
+            let res = self.target_sender.send(data);
+            if let Err(e) = res {
+                error!(error = %e, "Error sending");
+                continue;
+            }
+        }
+
+        self.component.on_stop()?;
+
+        Ok(())
+    }
+}
+
+/*#[derive(Debug, Error)]
 pub enum TaskError {}
 
 pub struct Task<ES, ER, P, T> {
@@ -109,4 +178,4 @@ where
         span.exit();
         Ok(())
     }
-}
+}*/

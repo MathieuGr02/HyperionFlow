@@ -5,7 +5,7 @@ use hyperion_lang::{
     visitor::AlgebraMutVisitor,
 };
 
-use crate::runtime::engine::EngineError;
+use crate::engine::EngineError;
 
 /// The Runtime visitor.
 ///

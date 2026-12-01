@@ -1,5 +1,8 @@
 use hyperion_core::{
-    components::store::{error::StoreError, writer::StoreWriter},
+    components::{
+        component::Component,
+        store::{error::StoreError, writer::StoreWriter},
+    },
     message::data::DataMessage,
     validatable::{Validatable, ValidationError},
 };
@@ -29,6 +32,21 @@ impl Validatable for MongoDBWriterConfiguration {
 pub struct MongoDBWriter {
     client: MongoDBClient,
     collection: Collection<Value>,
+}
+
+impl Component for MongoDBWriter {
+    type Input = ();
+
+    type Output = ();
+
+    type Error = MongoDBError;
+
+    fn main_loop<Ctx: hyperion_core::components::component::ComponentContext>(
+        &mut self,
+        ctx: Ctx,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
 }
 
 impl MongoDBWriter {

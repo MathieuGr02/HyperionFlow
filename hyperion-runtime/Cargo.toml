@@ -1,5 +1,5 @@
 [package]
-name = "hyperion-manager"
+name = "hyperion-runtime"
 version = "0.1.0"
 edition = "2024"
 

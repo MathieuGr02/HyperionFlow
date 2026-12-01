@@ -8,7 +8,7 @@ use std::{
 };
 use thiserror::Error;
 
-use crate::runtime::runnable::Runnable;
+use crate::runnable::Runnable;
 
 #[derive(Debug, Error)]
 pub enum ThreadManagerError {
@@ -61,7 +61,7 @@ impl<T: Send + 'static> ThreadManager<T> {
     ) -> Result<JoinHandle<T>, ThreadManagerError> {
         thread::Builder::new()
             .name(name)
-            .spawn(move || runnable.run(shutdown))
+            .spawn(move || runnable.run())
             .map_err(|e| ThreadManagerError::SpawnThreadError(e.to_string()))
     }
 

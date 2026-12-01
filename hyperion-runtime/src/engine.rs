@@ -1,9 +1,6 @@
 use std::{fs, process::exit, sync::mpsc};
 
-use hyperion_core::{
-    components::{sink::SinkError, source::SourceError, task::TaskError},
-    validatable::{Validatable, ValidationError},
-};
+use hyperion_core::validatable::{Validatable, ValidationError};
 use hyperion_lang::ast::{ASTError, LogicalPlan};
 use thiserror::Error;
 use tracing::{debug, error};
@@ -14,7 +11,7 @@ use crate::{
         engine::EngineConfig,
         pipeline::PipelineConfig,
     },
-    runtime::{
+    {
         runtime_compiler::RuntimeCompiler,
         runtime_visitor::RuntimeVisitor,
         thread_manager::{ThreadManager, ThreadManagerError},

@@ -1,5 +1,8 @@
 use hyperion_core::{
-    components::store::{error::StoreError, writer::StoreWriter},
+    components::{
+        component::{Component, SinkComponent},
+        store::{error::StoreError, writer::StoreWriter},
+    },
     message::data::DataMessage,
     validatable::{Validatable, ValidationError},
 };
@@ -13,6 +16,8 @@ use hyperion_mql::writer::{MongoDBWriter, MongoDBWriterConfiguration};
 #[cfg(feature = "sql")]
 use hyperion_sql::stores::postgres::writer::{PostgreSQLWriter, PostgreSQLWriterConfiguration};
 
+use crate::config::comm::{EventChannelReceiver, EventChannelSender};
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "config")]
 #[serde(deny_unknown_fields)]
@@ -23,6 +28,32 @@ pub enum WriterConfig {
     Mongodb(MongoDBWriterConfiguration),
     #[cfg(feature = "cypher")]
     Neo4j(Neo4jWriterConfiguration),
+}
+
+pub enum Writers {
+    Postgres(
+        SinkComponent<
+            PostgreSQLWriter,
+            EventChannelSender<<PostgreSQLWriter as Component>::Output>,
+            EventChannelReceiver<<PostgreSQLWriter as Component>::Input>,
+        >,
+    ),
+    Mongodb(
+        SinkComponent<
+            MongoDBWriter,
+            EventChannelSender<<MongoDBWriter as Component>::Output>,
+            EventChannelReceiver<<MongoDBWriter as Component>::Input>,
+        >,
+    ),
+}
+
+impl Writers {
+    pub fn executable(self) {
+        match self {
+            Writers::Postgres(sender_component) => sender_component.m,
+            Writers::Mongodb(sender_component) => {}
+        }
+    }
 }
 
 impl Validatable for WriterConfig {

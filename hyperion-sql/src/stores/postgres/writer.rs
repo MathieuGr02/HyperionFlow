@@ -1,5 +1,8 @@
 use hyperion_core::{
-    components::store::{error::StoreError, writer::StoreWriter},
+    components::{
+        component::Component,
+        store::{error::StoreError, writer::StoreWriter},
+    },
     message::data::DataMessage,
     validatable::Validatable,
 };
@@ -41,6 +44,19 @@ pub struct PostgreSQLWriter {
     pub table: Table,
     pub decoder: RowDecoder,
     pub statement: Statement,
+}
+
+impl Component for PostgreSQLWriter {
+    type Input = ();
+    type Output = ();
+    type Error = PostgreSQLError;
+
+    fn main_loop<Ctx: hyperion_core::components::component::ComponentContext>(
+        &mut self,
+        ctx: Ctx,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
 }
 
 impl PostgreSQLWriter {

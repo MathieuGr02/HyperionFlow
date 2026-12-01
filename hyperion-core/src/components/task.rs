@@ -8,7 +8,7 @@ use tracing::{Level, error, info, span, trace};
 
 use crate::{
     components::{
-        component::Component,
+        component::{Component, ComponentContext, DefaultComponentContext},
         log::checkpoint::Checkpoint,
         receiver::Receiver,
         sender::Sender,
@@ -21,7 +21,7 @@ use crate::{
 #[derive(Debug, Error)]
 pub enum TaskError {}
 
-pub struct Task<TR, TS, SR, SS, P, T> {
+pub struct Task<TR, TS, SR, SS, P, T, Ctx: ComponentContext = DefaultComponentContext> {
     target_receiver: TR,
     target_sender: TS,
     source_receiver: SR,
@@ -29,6 +29,7 @@ pub struct Task<TR, TS, SR, SS, P, T> {
     processor: P,
     trigger: T,
     checkpoint: Checkpoint,
+    ctx: Ctx,
 }
 
 impl<TR, TS, SR, SS, P, T> Task<TR, TS, SR, SS, P, T>
@@ -57,6 +58,7 @@ where
             source_receiver,
             trigger,
             checkpoint,
+            ctx: DefaultComponentContext::default(),
         })
     }
 }
@@ -73,11 +75,11 @@ where
     type Output = ();
     type Error = TaskError;
 
-    fn main_loop(&mut self, shutdown: Arc<AtomicBool>) -> Result<Self::Output, Self::Error> {
+    fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         let span = span!(Level::TRACE, "task").entered();
 
         loop {
-            if shutdown.load(Ordering::SeqCst) {
+            if self.ctx.is_shutdown() {
                 info!("Shutting down");
                 break;
             }

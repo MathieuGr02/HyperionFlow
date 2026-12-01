@@ -1,3 +1,4 @@
 pub enum ControlMessage {
-    Ack,
+    ACK,
+    NACK,
 }

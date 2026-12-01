@@ -8,7 +8,11 @@ use thiserror::Error;
 use tracing::{error, trace};
 
 use crate::{
-    components::{component::Component, log::checkpoint::Checkpoint, sender::Sender},
+    components::{
+        component::{Component, ComponentContext, DefaultComponentContext},
+        log::checkpoint::Checkpoint,
+        sender::Sender,
+    },
     message::{control_message::ControlMessage, event::EventMessage},
     serializer::Serializer,
 };
@@ -20,7 +24,7 @@ use crate::{
 #[derive(Debug, Error)]
 pub enum SinkError {}
 
-pub struct Sink<SS, SR, R, S, EP>
+pub struct Sink<SS, SR, R, S, EP, Ctx: ComponentContext = DefaultComponentContext>
 where
     SS: Sender<ControlMessage>,
     SR: Receiver<Vec<EventMessage>>,
@@ -34,6 +38,7 @@ where
     serializer: S,
     producer: EP,
     checkpoint: Checkpoint,
+    ctx: Ctx,
 }
 
 impl<SS, SR, R, S, EP> Sink<SS, SR, R, S, EP>
@@ -59,6 +64,7 @@ where
             serializer,
             producer,
             checkpoint,
+            ctx: DefaultComponentContext::default(),
         })
     }
 }
@@ -75,11 +81,11 @@ where
 
     type Error = SinkError;
 
-    fn main_loop(&mut self, shutdown: Arc<AtomicBool>) -> Result<Self::Output, Self::Error> {
+    fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         let mut latest = Timestamp::empty();
 
         loop {
-            if shutdown.load(Ordering::SeqCst) {
+            if self.ctx.is_shutdown() {
                 trace!("Shutting down");
                 break;
             }

@@ -8,7 +8,7 @@ use tracing::{error, trace};
 
 use crate::{
     components::{
-        component::Component,
+        component::{Component, ComponentContext, DefaultComponentContext},
         event::{consumer::EventConsumer, error::EventError},
         log::checkpoint::{Checkpoint, CheckpointError},
         receiver::Receiver,
@@ -35,13 +35,14 @@ pub enum SourceError {
 
 /// The [Source] is a generic construct acting as the entry point of data from an external event source into the engine.
 #[derive(Debug)]
-pub struct Source<C, W, D, TS, TR> {
+pub struct Source<C, W, D, TS, TR, Ctx: ComponentContext = DefaultComponentContext> {
     consumer: C,
     deserializer: D,
     writer: W,
     target_sender: TS,
     target_receiver: TR,
     checkpoint: Checkpoint,
+    ctx: Ctx,
 }
 
 impl<C, W, D, TS, TR> Source<C, W, D, TS, TR>
@@ -67,6 +68,7 @@ where
             target_sender: sender,
             target_receiver: receiver,
             checkpoint,
+            ctx: DefaultComponentContext::default(),
         })
     }
 }
@@ -86,10 +88,10 @@ where
     /// Here, data is continuously consumed from the external [EventConnector], which is then deserialized by the [Deserializer] and written to the data store of the [StoreWriter].
     ///
     /// Additionally, the latest written records are tracked via the [Checkpoint] such that in case of failure, the engine can restart and continue from the last processed set of records.
-    fn main_loop(&mut self, shutdown: Arc<AtomicBool>) -> Result<Self::Output, Self::Error> {
+    fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         loop {
             // Shutdown hook controlled by external system through atomic boolean
-            if shutdown.load(Ordering::SeqCst) {
+            if self.ctx.is_shutdown() {
                 trace!("Shutting down");
                 break;
             }
@@ -153,6 +155,17 @@ where
                 // Send event messages to next component
                 if let Err(e) = self.target_sender.send(events) {
                     error!(error = %e, "Error while sending event message");
+                }
+            }
+
+            let res = self.target_receiver.receive();
+            match res {
+                Ok(m) => match m {
+                    ControlMessage::ACK => todo!(),
+                    ControlMessage::NACK => todo!(),
+                },
+                Err(e) => {
+                    error!(error = %e, "Error receiving control message");
                 }
             }
         }

@@ -8,7 +8,7 @@ COPY Cargo.toml .
 COPY hyperion-core ./hyperion-core
 COPY hyperion-value ./hyperion-value
 COPY hyperion-lang ./hyperion-lang
-COPY hyperion-manager ./hyperion-manager
+COPY hyperion-runtime ./hyperion-runtime
 
 # Event crates
 COPY hyperion-kafka ./hyperion-kafka
@@ -21,11 +21,11 @@ COPY hyperion-cypher ./hyperion-cypher
 # Hyperion features. Features are seperated by commas (FEATURES=...,...,...>)
 ARG FEATURES=all
 
-RUN cargo build --release -p hyperion-manager --features ${FEATURES}
+RUN cargo build --release -p hyperion-runtime --features ${FEATURES}
 
 # Hyperion running stage
 FROM builder AS runner
-COPY --from=builder /hyperion/target/release/hyperion-manager /hyperion-manager
+COPY --from=builder /hyperion/target/release/hyperion-runtime /hyperion-runtime
 
 ENV CONFIG_FILE=""
-CMD ["/bin/bash", "-c", "exec /hyperion-manager --config-file ${CONFIG_FILE}"]
+CMD ["/bin/bash", "-c", "exec /hyperion-runtime --config-file ${CONFIG_FILE}"]

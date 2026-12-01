@@ -1,7 +1,7 @@
 use std::fs;
 
 use clap::Parser;
-use hyperion_manager::{
+use hyperion_runtime::{
     config::{args::Args, components::ComponentsConfig},
     runtime::engine::{Engine, EngineError},
     tracing::init_tracing,

@@ -4,7 +4,7 @@ pub fn init_tracing() {
     // Default to 'info', but allow overrides via RUST_LOG (e.g., RUST_LOG=debug cargo run)
     let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
         EnvFilter::new(
-            "hyperion_core=trace,hyperion_manager=trace,hyperion_kafka=trace,hyperion_sql=trace",
+            "hyperion_core=trace,hyperion_runtime=trace,hyperion_kafka=trace,hyperion_sql=trace",
         )
     });
 

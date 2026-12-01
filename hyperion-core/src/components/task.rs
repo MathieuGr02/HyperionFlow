@@ -1,8 +1,3 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
 use thiserror::Error;
 use tracing::{Level, error, info, span, trace};
 
@@ -76,8 +71,6 @@ where
     type Error = TaskError;
 
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
-        let span = span!(Level::TRACE, "task").entered();
-
         loop {
             if self.ctx.is_shutdown() {
                 info!("Shutting down");
@@ -89,7 +82,10 @@ where
                 Ok(events) => events,
                 Err(e) => {
                     error!(error = %e, "Error receiving event messages");
-                    break;
+                    if let Err(e) = self.source_sender.send(ControlMessage::NACK) {
+                        error!(error = %e, "Error sending control message");
+                    }
+                    continue;
                 }
             };
 
@@ -103,7 +99,7 @@ where
                 let action = res.unwrap();
 
                 if let TriggerAction::Fire(m) = action {
-                    trace!("Calling operate {:?}", &m);
+                    trace!(action = ?m, "Triggering processor");
                     if let Err(e) = self.processor.process(m) {
                         error!(error = %e, "Error while executing task operation");
                     }
@@ -119,9 +115,12 @@ where
                     }
                 }
             }
+
+            if let Err(e) = self.source_sender.send(ControlMessage::ACK) {
+                error!(error = %e, "Error sending control message");
+            }
         }
 
-        span.exit();
         Ok(())
     }
 }

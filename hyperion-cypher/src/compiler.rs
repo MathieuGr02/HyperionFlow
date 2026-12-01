@@ -163,6 +163,13 @@ impl ExpressionFolder for CypherExpressionCompiler {
         Ok(CypherExpression::Identifier(target.to_owned()))
     }
 
+    fn fold_nullary_expression(
+        &mut self,
+        op: &hyperion_lang::expression::NullExpOp,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
+
     fn fold_unary_expression(
         &mut self,
         op: &UnExpOp,

@@ -26,10 +26,10 @@ impl ToSql for SQLValue {
             Value::String(v) => v.to_sql(ty, out),
             Value::Bytes(v) => v.as_array().to_sql(ty, out),
             Value::Timestamp(v) => v.as_i64().to_sql(ty, out),
-            Value::Array(_) => return Err(SQLError::UnsupportedType("Array".to_string()).into()),
-            Value::Map(_) => return Err(SQLError::UnsupportedType("Map".to_string()).into()),
-            Value::Node(_) => return Err(SQLError::UnsupportedType("Node".to_string()).into()),
-            Value::Edge(_) => return Err(SQLError::UnsupportedType("Edge".to_string()).into()),
+            Value::Array(_) => Err(SQLError::UnsupportedType("Array".to_string()).into()),
+            Value::Map(_) => Err(SQLError::UnsupportedType("Map".to_string()).into()),
+            Value::Node(_) => Err(SQLError::UnsupportedType("Node".to_string()).into()),
+            Value::Edge(_) => Err(SQLError::UnsupportedType("Edge".to_string()).into()),
         }
     }
 

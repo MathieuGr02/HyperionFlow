@@ -6,4 +6,8 @@ pub struct PostgreSQL;
 impl DatabaseType for PostgreSQL {
     const NAME: &str = "PostgreSQL";
     const PLACEHOLDER: &str = "$";
+
+    fn current_timestamp_function(&self) -> String {
+        "CAST(EXTRACT(epoch FROM now()) AS INT)".to_string()
+    }
 }

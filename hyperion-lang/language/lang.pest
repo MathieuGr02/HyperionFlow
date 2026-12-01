@@ -84,7 +84,12 @@ tumble_window = { "TUMBLE_WINDOW(" ~ ("col=" ~ TARGET )? ~ "," ~ ("size=" ~ INTE
 EXPRESSION DEFINITIONS
 **************************/
 
-expr = { escaper | unary_math_functions | math_functions | boolean_functions | VALUE | TARGET }
+
+expr = { escaper | nullary_function | unary_math_functions | math_functions | boolean_functions | VALUE | TARGET }
+
+// Predefines nullary functions
+nullary_function = _{ current_timestamp }
+current_timestamp = { "CURRENT_TIMESTAMP" }
 
 // Boolean operations
 boolean_functions = { (VALUE | TARGET) ~ (comparison ~ (VALUE | TARGET))+ }

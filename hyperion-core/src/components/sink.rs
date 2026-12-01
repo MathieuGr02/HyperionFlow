@@ -1,8 +1,3 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
 use hyperion_value::Timestamp;
 use thiserror::Error;
 use tracing::{error, trace};
@@ -95,9 +90,14 @@ where
                 Ok(events) => events,
                 Err(e) => {
                     error!(error = %e, "Error receiving event messages");
-                    break;
+                    if let Err(e) = self.sender.send(ControlMessage::NACK) {
+                        error!(error = %e, "Error sending control message");
+                        break;
+                    }
+                    continue;
                 }
             };
+
             if let Some(event) = events.last() {
                 if let Err(e) = self.checkpoint.write_checkpoint(&event.position) {
                     error!(error = %e, "Error writing checkpoint file");
@@ -131,6 +131,11 @@ where
             trace!("Pushing {} records", ser.len());
             if let Err(e) = self.producer.push(ser) {
                 error!(error = %e, "Error pushing data to external source");
+            }
+
+            let res = self.sender.send(ControlMessage::ACK);
+            if let Err(e) = res {
+                error!(error = %e, "Error sending control message");
             }
 
             //self.producer.commit();

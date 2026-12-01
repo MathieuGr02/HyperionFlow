@@ -3,7 +3,7 @@ use hyperion_value::Value;
 use crate::{
     algebra::{Filter, Project, StorePrint, StoreScan, Window},
     ast::ASTError,
-    expression::{BinExpOp, UnExpOp},
+    expression::{BinExpOp, NullExpOp, UnExpOp},
 };
 
 /// The AlgebraFolder trait.
@@ -55,16 +55,20 @@ pub trait ExpressionFolder {
     type Error: From<ASTError>;
 
     /// Fold of the [`Expression:Escape`] type.
-    /// The `Escape` is a leaf node expression
+    /// The `Escape` is a leaf node expression.
     fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Literal`] type.
-    /// The `Literal` is a leaf node expression
+    /// The `Literal` is a leaf node expression.
     fn fold_literal(&mut self, literal: &Value) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Target`] type.
-    /// The `Target` is a leaf node expression
+    /// The `Target` is a leaf node expression.
     fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error>;
+
+    /// Fold of the [`Expression::Nullary`] type.
+    /// The `Nullary` is a leaf node expression.
+    fn fold_nullary_expression(&mut self, op: &NullExpOp) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Unary`] type.
     fn fold_unary_expression(

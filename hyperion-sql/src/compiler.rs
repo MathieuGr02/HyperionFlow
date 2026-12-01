@@ -245,6 +245,8 @@ impl AlgebraFolder for SQLQueryCompiler {
 
 #[derive(Debug)]
 pub enum SQLExpression {
+    CurrentTimestamp,
+
     PlaceHolder(usize),
     Raw(String),
     Literal(Value),
@@ -264,6 +266,7 @@ pub enum SQLExpression {
 impl SQLExpression {
     pub fn build<DB: DatabaseType>(&self, db: &DB) -> String {
         match self {
+            SQLExpression::CurrentTimestamp => db.current_timestamp_function(),
             SQLExpression::PlaceHolder(counter) => format!("{}{}", DB::PLACEHOLDER, counter),
             SQLExpression::Raw(string) => string.to_owned(),
             SQLExpression::Literal(value) => match value {
@@ -318,6 +321,17 @@ impl ExpressionFolder for SQLExpressionCompiler {
 
     fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Identifier(target.to_owned()))
+    }
+
+    fn fold_nullary_expression(
+        &mut self,
+        op: &hyperion_lang::expression::NullExpOp,
+    ) -> Result<Self::Output, Self::Error> {
+        match op {
+            hyperion_lang::expression::NullExpOp::CurrentTimestamp => {
+                Ok(SQLExpression::CurrentTimestamp)
+            }
+        }
     }
 
     fn fold_unary_expression(

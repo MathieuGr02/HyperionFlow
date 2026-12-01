@@ -389,6 +389,13 @@ impl ExpressionFolder for MQLExpressionCompiler {
         Ok(index)
     }
 
+    fn fold_nullary_expression(
+        &mut self,
+        op: &hyperion_lang::expression::NullExpOp,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
+
     fn fold_unary_expression(
         &mut self,
         op: &UnExpOp,

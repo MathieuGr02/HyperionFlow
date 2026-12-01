@@ -8,7 +8,7 @@ pub struct RowDecoder {
 }
 
 impl RowDecoder {
-    /// Create new [RowDecoder] with the order corresponding to the order of the column names in the provided `columns` vector.
+    /// Create new [`RowDecoder`] with the order corresponding to the order of the column names in the provided `columns` vector.
     pub fn new(columns: Vec<String>) -> Self {
         let columns_amount = columns.len();
         let order: HashMap<String, usize> = columns
@@ -25,7 +25,7 @@ impl RowDecoder {
 
     /// Get the index of the of the column
     ///
-    /// Returns `Some(usize)` if the column is present, otherwise `None`
+    /// Returns `usize` if the column is present, otherwise `None`
     pub fn get_index<T: AsRef<str>>(&self, column: T) -> Option<usize> {
         self.order.get(column.as_ref()).copied()
     }

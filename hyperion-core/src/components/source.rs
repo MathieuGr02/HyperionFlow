@@ -1,10 +1,5 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
 use thiserror::Error;
-use tracing::{error, trace};
+use tracing::{error, info, trace, warn};
 
 use crate::{
     components::{
@@ -64,9 +59,9 @@ where
         Ok(Source {
             consumer: external,
             writer: internal,
-            deserializer: deserializer,
             target_sender: sender,
             target_receiver: receiver,
+            deserializer,
             checkpoint,
             ctx: DefaultComponentContext::default(),
         })
@@ -134,35 +129,37 @@ where
                 .map(|m| m.split())
                 .collect();
 
-            if !data.is_empty() {
-                // Write checkpoint for latest record from external event source
-                if let Some(last) = events.last() {
-                    if let Err(e) = self.checkpoint.write_checkpoint(&last.position) {
-                        error!(error = %e, "Error writing checkpoint file");
-                    }
-                }
+            if data.is_empty() {
+                warn!("Empty data");
+            }
 
-                // Write records to internal data store
-                if let Err(e) = self.writer.write_batch(data) {
-                    error!(error = %e, "Store write error");
-                }
+            // Write records to internal data store
+            if let Err(e) = self.writer.write_batch(data) {
+                error!(error = %e, "Store write error");
+            }
 
-                // Commit records for external event source
-                if let Err(e) = self.consumer.commit() {
-                    error!(error = %e, "Event commit error");
-                }
+            // Commit records for external event source
+            if let Err(e) = self.consumer.commit() {
+                error!(error = %e, "Event commit error");
+            }
 
-                // Send event messages to next component
-                if let Err(e) = self.target_sender.send(events) {
-                    error!(error = %e, "Error while sending event message");
-                }
+            // Write checkpoint for latest record from external event source
+            if let Some(last) = events.last()
+                && let Err(e) = self.checkpoint.write_checkpoint(&last.position)
+            {
+                error!(error = %e, "Error writing checkpoint file");
+            }
+
+            // Send event messages to next component
+            if let Err(e) = self.target_sender.send(events) {
+                error!(error = %e, "Error while sending event message");
             }
 
             let res = self.target_receiver.receive();
             match res {
                 Ok(m) => match m {
-                    ControlMessage::ACK => todo!(),
-                    ControlMessage::NACK => todo!(),
+                    ControlMessage::ACK => info!(control = ?m, "Acknowledged"),
+                    ControlMessage::NACK => error!(control = ?m, "Not acknowledged"),
                 },
                 Err(e) => {
                     error!(error = %e, "Error receiving control message");

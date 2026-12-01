@@ -15,6 +15,7 @@ pub enum Expression {
     Escape(String),
     Literal(Value),
     Target(String),
+    Nullary { op: NullExpOp },
 
     // Node unary expression
     // Represents the expression:
@@ -36,6 +37,7 @@ impl Expression {
             Expression::Escape(_) => ExpressionType::Escape,
             Expression::Literal(_) => ExpressionType::Literal,
             Expression::Target(_) => ExpressionType::Target,
+            Expression::Nullary { op: _ } => ExpressionType::NullaryExpression,
             Expression::UnaryExpression { op: _, value: _ } => ExpressionType::UnaryExpression,
             Expression::BinaryExpression {
                 op: _,
@@ -50,6 +52,7 @@ pub enum ExpressionType {
     Escape,
     Literal,
     Target,
+    NullaryExpression,
     UnaryExpression,
     BinaryExpression,
 }
@@ -60,12 +63,18 @@ impl Display for ExpressionType {
             ExpressionType::Escape => "ESCAPE",
             ExpressionType::Literal => "LITERAL",
             ExpressionType::Target => "TARGET",
+            ExpressionType::NullaryExpression => "NULLARY",
             ExpressionType::UnaryExpression => "UNARY",
             ExpressionType::BinaryExpression => "BINARY",
         };
 
         write!(f, "{s}")
     }
+}
+
+#[derive(Debug)]
+pub enum NullExpOp {
+    CurrentTimestamp,
 }
 
 #[derive(Debug)]

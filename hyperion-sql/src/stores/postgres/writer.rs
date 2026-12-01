@@ -52,7 +52,7 @@ impl PostgreSQLWriter {
         let key_column = Column::new(key_column_name, ValueType::Bytes, true, None)?;
         table.add_column(key_column)?;
 
-        let ingestion_time_column =
+        let ingestion_time_column: Column =
             Column::new("_ingestion_time", ValueType::Timestamp, false, None)?;
         table.add_column(ingestion_time_column)?;
 
@@ -105,7 +105,7 @@ impl PostgreSQLWriter {
 
 impl StoreWriter for PostgreSQLWriter {
     fn write(&mut self, item: DataMessage) -> Result<(), StoreError> {
-        let record = Record::decode(item.value.into(), &self.decoder);
+        let record = Record::decode(item.value, &self.decoder);
 
         let mut params: Vec<&(dyn ToSql + Sync)> = record
             .data

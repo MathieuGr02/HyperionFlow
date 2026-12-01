@@ -7,6 +7,7 @@ pub struct Record {
 }
 
 impl Record {
+    /// Decode a [`Value::Map`] to a ordered record matching the SQL table
     pub fn decode(values: Value, decoder: &RowDecoder) -> Self {
         let mut data: Vec<SQLValue> = (0..decoder.get_size())
             .map(|_| Value::Null.into())

@@ -1,7 +1,7 @@
 use hyperion_lang::{
     algebra::{Filter, Project, ProjectExpression, StorePrint, StoreScan, Window},
     ast::LogicalExpression,
-    expression::Expression,
+    expression::{Expression, NullExpOp},
     visitor::AlgebraMutVisitor,
 };
 
@@ -30,8 +30,10 @@ impl AlgebraMutVisitor for RuntimeVisitor {
     fn visit_project_mut(&mut self, project: &mut Project) -> Result<Self::Output, Self::Error> {
         // Inject the `_processing_time` field into the projection plan
         let logical = ProjectExpression {
-            expression: LogicalExpression::from(Expression::Target("_processing_time".to_string())),
-            alias: None,
+            expression: LogicalExpression::from(Expression::Nullary {
+                op: NullExpOp::CurrentTimestamp,
+            }),
+            alias: Some("_processing_time".to_string()),
         };
         project.expression.push(logical);
         Ok(())

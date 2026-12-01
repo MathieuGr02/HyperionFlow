@@ -85,6 +85,9 @@ impl LogicalExpression {
                 let escape = Expression::Escape(content.to_owned());
                 self.tree.add(escape)
             }
+            Rule::current_timestamp => self.tree.add(Expression::Nullary {
+                op: crate::expression::NullExpOp::CurrentTimestamp,
+            }),
             Rule::unary_math_functions => {
                 let mut inner = expr.into_inner();
 
@@ -335,6 +338,7 @@ impl LogicalExpression {
                 Expression::Literal(literal) => folder.fold_literal(literal),
                 Expression::Escape(escape) => folder.fold_escape(escape),
                 Expression::Target(target) => folder.fold_target(target),
+                Expression::Nullary { op } => folder.fold_nullary_expression(op),
                 Expression::UnaryExpression { op, value } => {
                     let inner = self.fold_expression(*value, folder)?;
                     folder.fold_unary_expression(op, inner)

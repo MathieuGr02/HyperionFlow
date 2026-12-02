@@ -122,7 +122,10 @@ mod expression_folder {
     #[test]
     fn query_tumble_window() {
         let query = format!(
-            "FROM SQL(users) PROJECT age FILTER EXP(age) TUMBLE_WINDOW(col=_processing_time, size=10) INTO SQL(people)"
+            "FROM SQL(users)
+            PROJECT age FILTER EXP(age)
+            WINDOW.TUMBLE(col=_processing_time, size=10)
+            INTO SQL(people)"
         );
 
         let ast = LogicalPlan::parse(&query);

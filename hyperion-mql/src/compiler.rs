@@ -2,7 +2,7 @@ use hyperion_lang::{
     algebra::{Filter, Project, StorePrint, StoreScan, Window},
     arena_tree::{ArenaTree, Ref},
     ast::{ASTError, LogicalExpression},
-    expression::{BinExpOp, UnExpOp},
+    expression::{BinExpOp, Target, UnExpOp},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
@@ -46,7 +46,7 @@ pub struct MQLQuery {
 #[derive(Debug)]
 pub struct MQLProject {
     pub expr: ParameterisedMQLExpression,
-    pub alias: Option<String>,
+    pub alias: Option<Target>,
 }
 
 #[derive(Debug)]
@@ -68,7 +68,7 @@ impl MQLQuery {
         let mut document = Document::new();
         for p in self.project.iter() {
             if let Some(field) = p.alias.as_ref() {
-                document.insert(field.clone(), p.expr.build());
+                document.insert(field.to_string(), p.expr.build());
             } else {
                 let s = p.expr.build();
                 let s = s.as_str().unwrap(); //.to_string();
@@ -166,7 +166,7 @@ impl AlgebraFolder for MQLQueryCompiler {
                 if let Some(column) = opt_column {
                     let mut param_expr = ParameterisedMQLExpression::new();
 
-                    let lower_target = MQLExpression::Identifier(column.to_owned());
+                    let lower_target = MQLExpression::Identifier(Target::from(column.to_owned()));
                     let lower_target_ref = param_expr.tree.add(lower_target);
 
                     let lower_placeholder = MQLExpression::PlaceHolder(1);
@@ -179,7 +179,7 @@ impl AlgebraFolder for MQLQueryCompiler {
                     };
                     let lower_binary_ref = param_expr.tree.add(lower_binary);
 
-                    let upper_target = MQLExpression::Identifier(column.to_owned());
+                    let upper_target = MQLExpression::Identifier(Target::from(column.to_owned()));
                     let upper_target_ref = param_expr.tree.add(upper_target);
 
                     let upper_placeholder = MQLExpression::PlaceHolder(2);
@@ -212,7 +212,7 @@ impl AlgebraFolder for MQLQueryCompiler {
                 if let Some(column) = opt_column {
                     let mut param_expr = ParameterisedMQLExpression::new();
 
-                    let lower_target = MQLExpression::Identifier(column.to_owned());
+                    let lower_target = MQLExpression::Identifier(Target::from(column.to_owned()));
                     let lower_target_ref = param_expr.tree.add(lower_target);
 
                     let lower_placeholder = MQLExpression::PlaceHolder(1);
@@ -225,7 +225,7 @@ impl AlgebraFolder for MQLQueryCompiler {
                     };
                     let lower_binary_ref = param_expr.tree.add(lower_binary);
 
-                    let upper_target = MQLExpression::Identifier(column.to_owned());
+                    let upper_target = MQLExpression::Identifier(Target::from(column.to_owned()));
                     let upper_target_ref = param_expr.tree.add(upper_target);
 
                     let upper_placeholder = MQLExpression::PlaceHolder(2);
@@ -259,7 +259,7 @@ impl AlgebraFolder for MQLQueryCompiler {
 pub enum MQLExpression {
     Raw(Document),
     Literal(Bson),
-    Identifier(String),
+    Identifier(Target),
     PlaceHolder(usize),
     Unary { op: String, input: Ref },
     Binary { op: String, left: Ref, right: Ref },
@@ -321,7 +321,9 @@ impl ParameterisedMQLExpression {
                 Bson::Document(doc! { key: [ inner_left, inner_right ] })
             }
             MQLExpression::Literal(bson) => bson.to_owned(),
-            MQLExpression::Identifier(identifier) => Bson::String(format!("${identifier}")),
+            MQLExpression::Identifier(identifier) => {
+                Bson::String(format!("${}", identifier.to_string()))
+            }
             MQLExpression::PlaceHolder(_) => todo!(),
         }
     }
@@ -382,8 +384,8 @@ impl ExpressionFolder for MQLExpressionCompiler {
         Ok(index)
     }
 
-    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
-        let expr = MQLExpression::Identifier(target.to_owned());
+    fn fold_target(&mut self, target: &Target) -> Result<Self::Output, Self::Error> {
+        let expr = MQLExpression::Identifier(target.clone());
         let index = self.expr.tree.add(expr);
 
         Ok(index)

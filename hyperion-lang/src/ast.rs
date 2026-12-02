@@ -2,11 +2,11 @@ use pest::{Parser, iterators::Pair};
 use thiserror::Error;
 
 use crate::algebra::{
-    CypherPrint, CypherScan, MQLPrint, MQLScan, ProjectExpression, SQLPrint, SQLScan, StorePrint,
-    StoreScan, Window,
+    Aggregate, CypherPrint, CypherScan, MQLPrint, MQLScan, ProjectExpression, SQLPrint, SQLScan,
+    StorePrint, StoreScan, Window,
 };
 use crate::arena_tree::{ArenaTree, Ref};
-use crate::expression::UnExpOp;
+use crate::expression::{Target, UnExpOp};
 use crate::folder::{AlgebraFolder, ExpressionFolder};
 use crate::visitor::{AlgebraMutVisitor, AlgebraVisitor};
 use crate::{
@@ -103,7 +103,9 @@ impl LogicalExpression {
                 self.tree.add(unary)
             }
             Rule::TARGET => {
-                let target = Expression::Target(expr.as_str().to_string());
+                let target = Expression::Target(Target {
+                    inner: expr.as_str().to_string(),
+                });
                 self.tree.add(target)
             }
             // Primitive types
@@ -250,7 +252,9 @@ impl LogicalPlan {
 
                             ProjectExpression {
                                 expression: project_expr,
-                                alias: Some(target.to_string()),
+                                alias: Some(Target {
+                                    inner: target.to_string(),
+                                }),
                             }
                         }
                         _ => return Err(ASTError::UnexpectedRule(pair.as_rule())),
@@ -287,6 +291,24 @@ impl LogicalPlan {
                     }),
                     input,
                 }
+            }
+            Rule::aggregate => {
+                let mut inner = pair.into_inner();
+                let expr_clause = inner.next().unwrap();
+                let by_clause = inner.next().unwrap();
+
+                let expr_clause = LogicalExpression::parse_pair(expr_clause)?;
+                let mut targets = Vec::new();
+                for target in by_clause.into_inner() {
+                    targets.push(Target::try_from(target)?);
+                }
+
+                let agg = Aggregate {
+                    expr: expr_clause,
+                    by: targets,
+                };
+
+                Algebra::Aggregate { agg, input }
             }
             _ => return Err(ASTError::UnexpectedRule(pair.as_rule())),
         };
@@ -389,6 +411,7 @@ impl LogicalPlan {
                     left: _,
                     right: _,
                 } => todo!(),
+                Algebra::Aggregate { agg: _, input: _ } => todo!(),
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())
@@ -422,6 +445,7 @@ impl LogicalPlan {
                 left,
                 right,
             }) => vec![left.clone(), right.clone()],
+            Some(Algebra::Aggregate { agg: _, input: _ }) => todo!(),
             None => return Err(ASTError::ParsingError(format!("Invalid index {}", index)).into()),
         };
 
@@ -442,6 +466,7 @@ impl LogicalPlan {
                 left: _,
                 right: _,
             }) => todo!(),
+            Some(Algebra::Aggregate { agg: _, input: _ }) => todo!(),
             None => todo!(),
         }
     }
@@ -485,6 +510,7 @@ impl LogicalPlan {
                 }
                 // Leaf node
                 Algebra::Scan(scan) => folder.fold_scan(scan),
+                Algebra::Aggregate { agg: _, input: _ } => todo!(),
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())

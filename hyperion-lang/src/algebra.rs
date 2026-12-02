@@ -20,7 +20,7 @@
 
 use hyperion_value::Integer;
 
-use crate::{arena_tree::Ref, ast::LogicalExpression};
+use crate::{arena_tree::Ref, ast::LogicalExpression, expression::Target};
 
 #[derive(Debug)]
 pub enum UnaryAlgebra {
@@ -61,7 +61,7 @@ pub struct Project {
 #[derive(Debug)]
 pub struct ProjectExpression {
     pub expression: LogicalExpression,
-    pub alias: Option<String>,
+    pub alias: Option<Target>,
 }
 
 #[derive(Debug)]
@@ -144,4 +144,14 @@ pub enum Algebra {
         left: Ref,
         right: Ref,
     },
+    Aggregate {
+        agg: Aggregate,
+        input: Ref,
+    },
+}
+
+#[derive(Debug)]
+pub struct Aggregate {
+    pub expr: LogicalExpression,
+    pub by: Vec<Target>,
 }

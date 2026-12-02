@@ -9,12 +9,44 @@ use crate::{
     parser::Rule,
 };
 
+#[derive(Debug, PartialEq, Eq, Hash, Clone)]
+pub struct Target {
+    pub(crate) inner: String,
+}
+
+impl From<String> for Target {
+    fn from(value: String) -> Self {
+        Self { inner: value }
+    }
+}
+
+impl ToString for Target {
+    fn to_string(&self) -> String {
+        self.inner.clone()
+    }
+}
+
+impl TryFrom<Pair<'_, Rule>> for Target {
+    type Error = ASTError;
+
+    fn try_from(value: Pair<'_, Rule>) -> Result<Self, Self::Error> {
+        match value.as_rule() {
+            Rule::TARGET => Ok(Target {
+                inner: value.as_str().to_string(),
+            }),
+            _ => Err(ASTError::ParsingError(format!(
+                "Error parsing pair to target"
+            ))),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum Expression {
     // Leaf node expressions
     Escape(String),
     Literal(Value),
-    Target(String),
+    Target(Target),
     Nullary { op: NullExpOp },
 
     // Node unary expression

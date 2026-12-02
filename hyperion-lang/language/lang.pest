@@ -44,7 +44,7 @@ query = { SOI ~ algebra ~ EOI }
 algebra = {
     from
     ~
-    (project | filter | window)*
+    (project | filter | window | aggregate)*
     ~
     into
 }
@@ -75,19 +75,31 @@ project_rename = { expr ~ "AS" ~ TARGET }
 /// Example: `FILTER SQL(age > 25)`
 filter = { "FILTER" ~ expr }
 
-window = _{ count_window | tumble_window }
-count_window = { "COUNT_WINDOW(" ~ ("size=" ~ INTEGER) ~ ")" }
-tumble_window = { "TUMBLE_WINDOW(" ~ ("col=" ~ TARGET )? ~ "," ~ ("size=" ~ INTEGER) ~ ")" }
+window = _{ "WINDOW." ~ (count_window | tumble_window) }
 
+/// The counting window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set of a specified size
+///
+/// Example: `WINDOW.COUNT(size=10)`
+count_window = { "COUNT(" ~ ("size=" ~ INTEGER) ~ ")" }
+
+/// The tumble window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set over a time range
+///
+/// Example: `WINDOW.TUMBLE(col=event_time, size=1)`
+tumble_window = { "TUMBLE(" ~ ("col=" ~ TARGET )? ~ "," ~ ("size=" ~ INTEGER) ~ ")" }
+
+/// The aggregation operation. Allows for the aggregation of data over a group
+///
+/// Example: `AGGREGATE SUM(age) BY name`
+aggregate = { "AGGREGATE" ~ expr ~ "BY" ~ aggregate_by_clause }
+aggregate_by_clause = { TARGET ~ ("," ~ TARGET)* }
 
 /**************************
 EXPRESSION DEFINITIONS
 **************************/
 
-
 expr = { escaper | nullary_function | unary_math_functions | math_functions | boolean_functions | VALUE | TARGET }
 
-// Predefines nullary functions
+// Predefined nullary functions
 nullary_function = _{ current_timestamp }
 current_timestamp = { "CURRENT_TIMESTAMP" }
 

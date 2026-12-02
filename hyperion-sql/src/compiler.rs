@@ -1,6 +1,6 @@
 use hyperion_lang::{
     algebra::{Filter, Project, StorePrint, StoreScan, Window},
-    expression::{BinExpOp, UnExpOp},
+    expression::{BinExpOp, Target, UnExpOp},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
@@ -19,11 +19,11 @@ pub struct SQLQuery {
 #[derive(Debug)]
 pub struct SQLProject {
     expr: SQLExpression,
-    alias: Option<String>,
+    alias: Option<Target>,
 }
 
 impl SQLQuery {
-    pub fn get_target_columns(&self) -> Vec<String> {
+    pub fn get_target_columns(&self) -> Vec<Target> {
         let mut columns = Vec::new();
         for project_expr in self.project.iter() {
             match project_expr.alias.as_ref() {
@@ -47,7 +47,7 @@ impl SQLQuery {
             .map(|p| {
                 let expr = p.expr.build(db);
                 if let Some(alias) = p.alias.as_ref() {
-                    format!("{} AS {}", expr, alias)
+                    format!("{} AS {}", expr, alias.to_string())
                 } else {
                     expr
                 }
@@ -71,7 +71,12 @@ impl SQLQuery {
 
         let mut insert_clause = String::new();
         if let Some(target) = self.insert.as_ref() {
-            let values = target.columns.join(", ");
+            let values = target
+                .columns
+                .iter()
+                .map(|x| x.to_string())
+                .collect::<Vec<String>>()
+                .join(", ");
             insert_clause = format!("INSERT INTO {} ({})", target.table, values);
         }
 
@@ -91,7 +96,7 @@ pub struct SQLSource {
 #[derive(Debug)]
 pub struct SQLTarget {
     table: String,
-    columns: Vec<String>,
+    columns: Vec<Target>,
 }
 
 pub struct SQLQueryCompiler;
@@ -178,13 +183,13 @@ impl AlgebraFolder for SQLQueryCompiler {
                     // column >= X1
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
-                        left: SQLExpression::Identifier(column.to_owned()).into(),
+                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(1).into(),
                     };
                     // column <= X2
                     let right = SQLExpression::Binary {
                         op: String::from("<="),
-                        left: SQLExpression::Identifier(column.to_owned()).into(),
+                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(2).into(),
                     };
                     // column >= X1 AND column <= X2 => column in range [X1, X2]
@@ -207,13 +212,13 @@ impl AlgebraFolder for SQLQueryCompiler {
                     // column >= X1
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
-                        left: SQLExpression::Identifier(column.to_owned()).into(),
+                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(1).into(),
                     };
                     // column <= X2
                     let right = SQLExpression::Binary {
                         op: String::from("<="),
-                        left: SQLExpression::Identifier(column.to_owned()).into(),
+                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(2).into(),
                     };
                     // column >= X1 AND column <= X2 => column in range [X1, X2]
@@ -250,7 +255,7 @@ pub enum SQLExpression {
     PlaceHolder(usize),
     Raw(String),
     Literal(Value),
-    Identifier(String),
+    Identifier(Target),
     Parentheses(Box<SQLExpression>),
     Unary {
         op: String,
@@ -290,7 +295,7 @@ impl SQLExpression {
                 let inner = expr.build(db);
                 format!("({inner})")
             }
-            SQLExpression::Identifier(identifier) => identifier.to_owned(),
+            SQLExpression::Identifier(identifier) => identifier.to_string(),
             SQLExpression::Unary { op, input } => {
                 let inner = input.build(db);
                 format!("{op}({inner})")
@@ -319,7 +324,7 @@ impl ExpressionFolder for SQLExpressionCompiler {
         Ok(SQLExpression::Literal(literal.clone()))
     }
 
-    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
+    fn fold_target(&mut self, target: &Target) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Identifier(target.to_owned()))
     }
 

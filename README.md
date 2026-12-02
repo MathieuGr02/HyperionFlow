@@ -1,12 +1,78 @@
 # HyperionFlow
 
-HyperionFlow is a database integrated heterogeneous stream processing engine capable of handling streaming data and processing at the database layer
+![Version Badge](https://img.shields.io/badge/Version-rust%201.100.1-orange?style=flat)
+[![License Info](http://img.shields.io/badge/License-MIT-brightgreen.svg)](https://github.com/MathieuGr02/HyperionFlow/blob/main/LICENSE)
 
-*Coming soon*
+
+HyperionFlow is a database integrated heterogeneous stream processing engine capable of handling streaming data and processing at the database layer
 
 ## Features
 
-### Query language
+### Query language (QL)
+
+The HyperionFlow QL provides a unified definition and algebraic layer on top of the underlying storage semantics.
+The query language is compiled down to the underlying storage system.
+
+#### FROM & INTO
+
+The `FROM` clause specifies on which data the specified operations occur. 
+
+```
+FROM <identifier>(<target>)
+```
+
+The `INTO` clause specifies where the resulting data is written to.
+
+```
+INTO <identifier>(<target>)
+```
+
+> [!IMPORTANT]
+> Both the `FROM` and `INTO` clause are required at the beginning and at the end of the query respectively.
+
+The identifier specifies from which storage system the data comes from. Currently available identifiers are described [here](#identifiers)
+
+#### PROJECT
+
+```
+PROJECT (<target> | <expr> AS <target>), ...
+```
+
+#### FILTER
+
+```
+FILTER (<expr> | <escaper>), ...
+```
+
+#### WINDOW
+
+```
+WINDOW.COUNT(size=<int>)
+```
+
+```
+WINDOW.TUMBLE((col=<target>)?, size=<int>)
+```
+
+#### AGGREGATE
+
+```
+AGGREGATE (<target> | <expr> AS <target>), ... BY <target>, ...
+```
+
+#### Escaper
+
+The QL also allows for escape definitions, allowing the definition of raw queries in the specific language. 
+
+```
+<identifier>(<raw-query>)
+```
+
+Currently available identifiers are described [here](#identifiers)
+
+#### Identifiers
+
+The currently supported identifiers are `SQL`, `MQL` and `CYPHER`
 
 ### Storage engines
 
@@ -21,3 +87,5 @@ HyperionFlow is a database integrated heterogeneous stream processing engine cap
 #### Apache Kafka
 
 ## License
+
+[MIT License](LICENSE)

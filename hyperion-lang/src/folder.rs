@@ -1,7 +1,7 @@
 use hyperion_value::Value;
 
 use crate::{
-    algebra::{Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
     ast::ASTError,
     expression::{BinExpOp, NullExpOp, Target, UnExpOp},
 };
@@ -43,6 +43,13 @@ pub trait AlgebraFolder {
     fn fold_window(
         &mut self,
         window: &Window,
+        input: Self::Output,
+    ) -> Result<Self::Output, Self::Error>;
+
+    /// Fold of the [`Algebra::Aggregate`] type.
+    fn fold_aggregate(
+        &mut self,
+        aggregate: &Aggregate,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error>;
 }

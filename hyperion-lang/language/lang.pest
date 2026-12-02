@@ -67,8 +67,8 @@ from = { "FROM" ~ IDENTIFIER ~ "(" ~ TARGET ~ ")" }
 ///
 /// Example: `PROJECT name, age`
 project = { "PROJECT" ~ project_clause ~ ("," ~ project_clause)* }
-project_clause = { project_rename | TARGET }
-project_rename = { expr ~ "AS" ~ TARGET }
+project_clause = { alias | TARGET }
+alias = { expr ~ "AS" ~ TARGET }
 
 /// The filter operation. Allows for the filtering of data
 ///
@@ -90,7 +90,7 @@ tumble_window = { "TUMBLE(" ~ ("col=" ~ TARGET )? ~ "," ~ ("size=" ~ INTEGER) ~ 
 /// The aggregation operation. Allows for the aggregation of data over a group
 ///
 /// Example: `AGGREGATE SUM(age) BY name`
-aggregate = { "AGGREGATE" ~ expr ~ "BY" ~ aggregate_by_clause }
+aggregate = { "AGGREGATE" ~ alias ~ "BY" ~ aggregate_by_clause }
 aggregate_by_clause = { TARGET ~ ("," ~ TARGET)* }
 
 /**************************

@@ -19,8 +19,14 @@
 */
 
 use hyperion_value::Integer;
+use pest::iterators::Pair;
 
-use crate::{arena_tree::Ref, ast::LogicalExpression, expression::Target};
+use crate::{
+    arena_tree::Ref,
+    ast::{ASTError, LogicalExpression},
+    expression::Target,
+    parser::Rule,
+};
 
 #[derive(Debug)]
 pub enum UnaryAlgebra {
@@ -36,14 +42,14 @@ pub enum Window {
     ///
     /// `size`: Number of events per window
     CountWindow {
-        column: Option<String>,
+        column: Option<Target>,
         size: Integer,
     },
     /// `column`: Target time column
     ///
     /// `size`: Time interval size of window
     TumbleWindow {
-        column: Option<String>,
+        column: Option<Target>,
         size: Integer,
     },
 }
@@ -55,13 +61,45 @@ pub struct Filter {
 
 #[derive(Debug)]
 pub struct Project {
-    pub expression: Vec<ProjectExpression>,
+    pub expression: Vec<AliasExpression>,
 }
 
 #[derive(Debug)]
-pub struct ProjectExpression {
+pub struct AliasExpression {
     pub expression: LogicalExpression,
     pub alias: Option<Target>,
+}
+
+impl AliasExpression {
+    pub fn parse_pair(pair: Pair<'_, Rule>) -> Result<AliasExpression, ASTError> {
+        let alias = match pair.as_rule() {
+            Rule::TARGET => {
+                let expr_ast = LogicalExpression::parse_pair(pair)?;
+                AliasExpression {
+                    expression: expr_ast,
+                    alias: None,
+                }
+            }
+            Rule::alias => {
+                let mut rename_inner = pair.into_inner();
+                let project_expr = rename_inner.next().unwrap();
+                let target = rename_inner.next().unwrap();
+
+                let project_expr = LogicalExpression::parse_pair(project_expr)?;
+                let target = target.as_str();
+
+                AliasExpression {
+                    expression: project_expr,
+                    alias: Some(Target {
+                        inner: target.to_string(),
+                    }),
+                }
+            }
+            _ => return Err(ASTError::UnexpectedRule(pair.as_rule())),
+        };
+
+        Ok(alias)
+    }
 }
 
 #[derive(Debug)]
@@ -152,6 +190,6 @@ pub enum Algebra {
 
 #[derive(Debug)]
 pub struct Aggregate {
-    pub expr: LogicalExpression,
+    pub expr: AliasExpression,
     pub by: Vec<Target>,
 }

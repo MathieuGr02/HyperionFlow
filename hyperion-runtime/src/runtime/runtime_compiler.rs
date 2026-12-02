@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
     folder::AlgebraFolder,
 };
 
@@ -63,6 +63,14 @@ impl AlgebraFolder for RuntimeCompiler {
             Window::TumbleWindow { column: _, size: _ } => todo!(),
         };
         input.trigger_type = Some(trigger);
+        Ok(input)
+    }
+
+    fn fold_aggregate(
+        &mut self,
+        aggregate: &Aggregate,
+        input: Self::Output,
+    ) -> Result<Self::Output, Self::Error> {
         Ok(input)
     }
 }

@@ -157,4 +157,45 @@ mod expression_folder {
             )
         )
     }
+
+    #[test]
+    fn query_aggregate() {
+        let query = format!(
+            "FROM SQL(users)
+            PROJECT age
+            FILTER EXP(age)
+            WINDOW.TUMBLE(col=_processing_time, size=10)
+            AGGREGATE AVG(age) AS avg BY lastname
+            INTO SQL(people)"
+        );
+
+        let ast = LogicalPlan::parse(&query);
+        if let Err(e) = ast {
+            panic!("{}", e)
+        }
+
+        let ast = ast.unwrap();
+
+        let query = ast.fold(&mut SQLQueryCompiler);
+        if let Err(e) = query {
+            panic!("{}", e)
+        }
+
+        let query = query.unwrap();
+
+        let s = query.build(&PostgreSQL);
+
+        if let Err(e) = s {
+            panic!("{e}")
+        }
+
+        let s = s.unwrap();
+
+        assert_eq!(
+            s,
+            format!(
+                "INSERT INTO people (age, avg) SELECT age, AVG(age) AS avg FROM users WHERE (EXP(age)) AND (_processing_time >= $1 AND _processing_time <= $2) GROUP BY lastname"
+            )
+        )
+    }
 }

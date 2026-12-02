@@ -8,7 +8,7 @@ mod ast_parse {
             PROJECT EXP(age) AS age
             FILTER SQL(age > 25)
             WINDOW.COUNT(size=10)
-            AGGREGATE AVG(age) BY name
+            AGGREGATE AVG(age) AS avg BY name
             INTO SQL(people)";
         let ast = LogicalPlan::parse(s);
         dbg!(&ast);

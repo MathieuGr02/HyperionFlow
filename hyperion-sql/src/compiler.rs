@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
     expression::{BinExpOp, Target, UnExpOp},
     folder::{AlgebraFolder, ExpressionFolder},
 };
@@ -11,13 +11,14 @@ use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
 #[derive(Debug)]
 pub struct SQLQuery {
     pub insert: Option<SQLTarget>,
-    pub project: Vec<SQLProject>,
+    pub project: Vec<SQLAlias>,
     pub filter: Option<SQLExpression>,
+    pub group_by: Vec<Target>,
     pub source: SQLSource,
 }
 
 #[derive(Debug)]
-pub struct SQLProject {
+pub struct SQLAlias {
     expr: SQLExpression,
     alias: Option<Target>,
 }
@@ -74,17 +75,39 @@ impl SQLQuery {
             let values = target
                 .columns
                 .iter()
-                .map(|x| x.to_string())
+                .map(|t| t.to_string())
                 .collect::<Vec<String>>()
                 .join(", ");
             insert_clause = format!("INSERT INTO {} ({})", target.table, values);
         }
 
-        Ok(
-            format!("{insert_clause} {select_clause} {from_clause} {where_clause}")
-                .trim()
-                .to_string(),
-        )
+        let group_by_columns = self
+            .group_by
+            .iter()
+            .map(|t| t.to_string())
+            .collect::<Vec<String>>()
+            .join(", ");
+
+        let mut group_by_clause = String::new();
+        if !group_by_columns.is_empty() {
+            group_by_clause = format!("GROUP BY {group_by_columns}")
+        }
+
+        let q = vec![
+            insert_clause,
+            select_clause,
+            from_clause,
+            where_clause,
+            group_by_clause,
+        ]
+        .into_iter()
+        .filter(|c| !c.is_empty())
+        .collect::<Vec<String>>()
+        .join(" ")
+        .trim()
+        .to_string();
+
+        Ok(q)
     }
 }
 
@@ -111,6 +134,7 @@ impl AlgebraFolder for SQLQueryCompiler {
                 insert: None,
                 project: Vec::new(),
                 filter: None,
+                group_by: Vec::new(),
                 source: SQLSource {
                     table: sql_scan.table.to_owned(),
                 },
@@ -147,7 +171,7 @@ impl AlgebraFolder for SQLQueryCompiler {
         dbg!(&project);
         for expr in project.expression.iter() {
             let expr_res = expr.expression.fold(&mut expr_compiler)?;
-            let project_expr = SQLProject {
+            let project_expr = SQLAlias {
                 expr: expr_res,
                 alias: expr.alias.clone(),
             };
@@ -244,6 +268,21 @@ impl AlgebraFolder for SQLQueryCompiler {
         } else {
             input.filter = Some(expr);
         }
+        Ok(input)
+    }
+
+    fn fold_aggregate(
+        &mut self,
+        aggregate: &Aggregate,
+        mut input: Self::Output,
+    ) -> Result<Self::Output, Self::Error> {
+        let expr = aggregate.expr.expression.fold(&mut SQLExpressionCompiler)?;
+        let alias = aggregate.expr.alias.clone();
+
+        let alias = SQLAlias { expr, alias };
+
+        input.project.push(alias);
+        input.group_by = aggregate.by.clone();
         Ok(input)
     }
 }

@@ -14,6 +14,20 @@ pub struct Target {
     pub(crate) inner: String,
 }
 
+impl Target {
+    pub fn new(s: impl Into<String>) -> Self {
+        Self { inner: s.into() }
+    }
+}
+
+impl From<&str> for Target {
+    fn from(value: &str) -> Self {
+        Self {
+            inner: value.to_string(),
+        }
+    }
+}
+
 impl From<String> for Target {
     fn from(value: String) -> Self {
         Self { inner: value }
@@ -44,23 +58,35 @@ impl TryFrom<Pair<'_, Rule>> for Target {
 #[derive(Debug)]
 pub enum Expression {
     // Leaf node expressions
+    /// Escape expression
+    /// Defines an expression where the query parsing is escaped and a raw query is defined
     Escape(String),
+    /// Literal expression
+    /// Defines a literal value, i.e. a string or integer etc.
     Literal(Value),
+    /// Target expression
+    /// Defines a target, i.e., a column or table etc.
     Target(Target),
+
+    /// Nulary expression
     Nullary { op: NullExpOp },
 
-    // Node unary expression
-    // Represents the expression:
-    // A
-    // |
-    // B
-    UnaryExpression { op: UnExpOp, value: Ref },
-    // Node binary expression
-    // Represents the expression:
-    //  A
-    // / \
-    // B  C
-    BinaryExpression { op: BinExpOp, left: Ref, right: Ref },
+    /// Unary expression
+    /// Represents the expression:
+    /// A
+    /// |
+    /// B
+    UnaryExpression { op: UnExpOp, expr: Ref },
+    /// Binary expression
+    /// Represents the expression:
+    ///  A
+    /// / \
+    /// B  C
+    BinaryExpression {
+        op: BinExpOp,
+        left_expr: Ref,
+        right_expr: Ref,
+    },
 }
 
 impl Expression {
@@ -70,16 +96,17 @@ impl Expression {
             Expression::Literal(_) => ExpressionType::Literal,
             Expression::Target(_) => ExpressionType::Target,
             Expression::Nullary { op: _ } => ExpressionType::NullaryExpression,
-            Expression::UnaryExpression { op: _, value: _ } => ExpressionType::UnaryExpression,
+            Expression::UnaryExpression { op: _, expr: _ } => ExpressionType::UnaryExpression,
             Expression::BinaryExpression {
                 op: _,
-                left: _,
-                right: _,
+                left_expr: _,
+                right_expr: _,
             } => ExpressionType::BinaryExpression,
         }
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub enum ExpressionType {
     Escape,
     Literal,

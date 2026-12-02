@@ -2,11 +2,11 @@ use pest::{Parser, iterators::Pair};
 use thiserror::Error;
 
 use crate::algebra::{
-    Aggregate, CypherPrint, CypherScan, MQLPrint, MQLScan, ProjectExpression, SQLPrint, SQLScan,
+    Aggregate, AliasExpression, CypherPrint, CypherScan, MQLPrint, MQLScan, SQLPrint, SQLScan,
     StorePrint, StoreScan, Window,
 };
 use crate::arena_tree::{ArenaTree, Ref};
-use crate::expression::{Target, UnExpOp};
+use crate::expression::{ExpressionType, Target, UnExpOp};
 use crate::folder::{AlgebraFolder, ExpressionFolder};
 use crate::visitor::{AlgebraMutVisitor, AlgebraVisitor};
 use crate::{
@@ -77,7 +77,6 @@ impl LogicalExpression {
                 let mut inner = expr.into_inner();
                 self.build_expression(inner.next().unwrap())?
             }
-
             Rule::escaper => {
                 let mut inner = expr.into_inner();
                 let _identifier = inner.next().unwrap();
@@ -98,7 +97,7 @@ impl LogicalExpression {
 
                 let unary = Expression::UnaryExpression {
                     op,
-                    value: inner_expr,
+                    expr: inner_expr,
                 };
                 self.tree.add(unary)
             }
@@ -234,33 +233,8 @@ impl LogicalPlan {
                 let mut project_expressions = Vec::new();
                 for inner in pair.into_inner().into_iter() {
                     let pair = inner.into_inner().next().unwrap();
-                    let project_expr = match pair.as_rule() {
-                        Rule::TARGET => {
-                            let expr_ast = LogicalExpression::parse_pair(pair)?;
-                            ProjectExpression {
-                                expression: expr_ast,
-                                alias: None,
-                            }
-                        }
-                        Rule::project_rename => {
-                            let mut rename_inner = pair.into_inner();
-                            let project_expr = rename_inner.next().unwrap();
-                            let target = rename_inner.next().unwrap();
-
-                            let project_expr = LogicalExpression::parse_pair(project_expr)?;
-                            let target = target.as_str();
-
-                            ProjectExpression {
-                                expression: project_expr,
-                                alias: Some(Target {
-                                    inner: target.to_string(),
-                                }),
-                            }
-                        }
-                        _ => return Err(ASTError::UnexpectedRule(pair.as_rule())),
-                    };
-
-                    project_expressions.push(project_expr);
+                    let alias = AliasExpression::parse_pair(pair)?;
+                    project_expressions.push(alias);
                 }
 
                 Algebra::Unary {
@@ -286,7 +260,7 @@ impl LogicalPlan {
                 let size = Integer::from(size.parse::<i64>().unwrap());
                 Algebra::Unary {
                     alg: UnaryAlgebra::Window(Window::TumbleWindow {
-                        column: Some(column),
+                        column: Some(Target::from(column)),
                         size,
                     }),
                     input,
@@ -297,14 +271,15 @@ impl LogicalPlan {
                 let expr_clause = inner.next().unwrap();
                 let by_clause = inner.next().unwrap();
 
-                let expr_clause = LogicalExpression::parse_pair(expr_clause)?;
+                let alias = AliasExpression::parse_pair(expr_clause)?;
+
                 let mut targets = Vec::new();
                 for target in by_clause.into_inner() {
                     targets.push(Target::try_from(target)?);
                 }
 
                 let agg = Aggregate {
-                    expr: expr_clause,
+                    expr: alias,
                     by: targets,
                 };
 
@@ -361,11 +336,15 @@ impl LogicalExpression {
                 Expression::Escape(escape) => folder.fold_escape(escape),
                 Expression::Target(target) => folder.fold_target(target),
                 Expression::Nullary { op } => folder.fold_nullary_expression(op),
-                Expression::UnaryExpression { op, value } => {
+                Expression::UnaryExpression { op, expr: value } => {
                     let inner = self.fold_expression(*value, folder)?;
                     folder.fold_unary_expression(op, inner)
                 }
-                Expression::BinaryExpression { op, left, right } => {
+                Expression::BinaryExpression {
+                    op,
+                    left_expr: left,
+                    right_expr: right,
+                } => {
                     let inner_left = self.fold_expression(*left, folder)?;
                     let inner_right = self.fold_expression(*right, folder)?;
                     folder.fold_binary_expression(op, inner_left, inner_right)
@@ -411,7 +390,10 @@ impl LogicalPlan {
                     left: _,
                     right: _,
                 } => todo!(),
-                Algebra::Aggregate { agg: _, input: _ } => todo!(),
+                Algebra::Aggregate { agg, input } => {
+                    self.visit_algebra(*input, visitor)?;
+                    visitor.visit_aggregate(agg)
+                }
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())
@@ -445,7 +427,9 @@ impl LogicalPlan {
                 left,
                 right,
             }) => vec![left.clone(), right.clone()],
-            Some(Algebra::Aggregate { agg: _, input: _ }) => todo!(),
+            Some(Algebra::Aggregate { agg: _, input }) => {
+                vec![input.clone()]
+            }
             None => return Err(ASTError::ParsingError(format!("Invalid index {}", index)).into()),
         };
 
@@ -466,8 +450,8 @@ impl LogicalPlan {
                 left: _,
                 right: _,
             }) => todo!(),
-            Some(Algebra::Aggregate { agg: _, input: _ }) => todo!(),
-            None => todo!(),
+            Some(Algebra::Aggregate { agg, input: _ }) => visitor.visit_aggregate_mut(agg),
+            None => return Err(ASTError::ParsingError(format!("Invalid index {}", index)).into()),
         }
     }
 
@@ -510,7 +494,10 @@ impl LogicalPlan {
                 }
                 // Leaf node
                 Algebra::Scan(scan) => folder.fold_scan(scan),
-                Algebra::Aggregate { agg: _, input: _ } => todo!(),
+                Algebra::Aggregate { agg, input } => {
+                    let inner = self.fold_algebra(*input, folder)?;
+                    folder.fold_aggregate(agg, inner)
+                }
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())

@@ -89,8 +89,12 @@ tumble_window = { "TUMBLE(" ~ ("col=" ~ TARGET )? ~ "," ~ ("size=" ~ INTEGER) ~ 
 
 /// The aggregation operation. Allows for the aggregation of data over a group
 ///
-/// Example: `AGGREGATE SUM(age) BY name`
-aggregate = { "AGGREGATE" ~ alias ~ "BY" ~ aggregate_by_clause }
+/// Example: `AGGREGATE SUM(age) AS sum BY lastname`
+aggregate = { "AGGREGATE" ~ aggregate_expr ~ "BY" ~ aggregate_by_clause }
+
+aggregate_expr = { aggregate_function_types ~ "(" ~ TARGET ~ ")" ~ "AS" ~ TARGET }
+aggregate_function_types = { "MIN" | "MAX" | "AVG" | "SUM" | "COUNT" }
+
 aggregate_by_clause = { TARGET ~ ("," ~ TARGET)* }
 
 /**************************
@@ -109,7 +113,7 @@ boolean_functions = { (VALUE | TARGET) ~ (comparison ~ (VALUE | TARGET))+ }
 comparison = _{ le | leq | ge | geq | eq | neq }
 combiner = _{ and | or }
 le = { "<" }
-leq = { "=<" }
+leq = { "<=" }
 ge = { ">" }
 geq = { ">=" }
 eq = { "==" }
@@ -129,17 +133,13 @@ mul = { "*" }
 
 unary_callable = @{
     "ABS"
-    | "AVG"
     | "CEILING"
     | "COUNT"
     | "EXP"
     | "FLOOR"
-    | "MAX"
-    | "MIN"
     | "SIGN"
     | "SQRT"
     | "SQUARE"
-    | "SUM"
 }
 unary_math_functions = { unary_callable ~ "(" ~ expr ~ ")" }
 

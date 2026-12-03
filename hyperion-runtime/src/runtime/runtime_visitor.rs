@@ -1,7 +1,7 @@
 use hyperion_lang::{
     algebra::{Aggregate, AliasExpression, Filter, Project, StorePrint, StoreScan, Window},
     ast::LogicalExpression,
-    expression::{Expression, NullExpOp, Target},
+    expression::{Expression, Identifier, NullExpOp},
     visitor::AlgebraMutVisitor,
 };
 
@@ -12,13 +12,13 @@ use crate::runtime::engine::EngineError;
 /// Strictly used for the implementation of the [`AlgebraMutVisitor`] to alter the logical plan for the runtime
 pub struct RuntimeVisitor {
     // Default time column used during windowing operations
-    pub default_time_column: Target,
+    pub default_time_column: Identifier,
 }
 
 impl RuntimeVisitor {
     pub fn new(time_column: impl Into<String>) -> Self {
         Self {
-            default_time_column: Target::new(time_column),
+            default_time_column: Identifier::new(time_column),
         }
     }
 }
@@ -41,9 +41,9 @@ impl AlgebraMutVisitor for RuntimeVisitor {
             expression: LogicalExpression::from(Expression::Nullary {
                 op: NullExpOp::CurrentTimestamp,
             }),
-            alias: Some(Target::from("_processing_time")),
+            alias: Some(Identifier::from("_processing_time")),
         };
-        project.expression.push(logical);
+        project.expressions.push(logical);
         Ok(())
     }
 

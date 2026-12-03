@@ -6,8 +6,9 @@ use crate::algebra::{
     StorePrint, StoreScan, Window,
 };
 use crate::arena_tree::{ArenaTree, Ref};
-use crate::expression::{ExpressionType, Target, UnExpOp};
+use crate::expression::{ExpressionType, Identifier, UnExpOp};
 use crate::folder::{AlgebraFolder, ExpressionFolder};
+use crate::parser::Rule::{expr, unary_function};
 use crate::visitor::{AlgebraMutVisitor, AlgebraVisitor};
 use crate::{
     algebra::{Algebra, Filter, Project, UnaryAlgebra},
@@ -84,10 +85,7 @@ impl LogicalExpression {
                 let escape = Expression::Escape(content.to_owned());
                 self.tree.add(escape)
             }
-            Rule::current_timestamp => self.tree.add(Expression::Nullary {
-                op: crate::expression::NullExpOp::CurrentTimestamp,
-            }),
-            Rule::unary_math_functions => {
+            Rule::unary_function => {
                 let mut inner = expr.into_inner();
 
                 let callable = inner.next().unwrap();
@@ -101,40 +99,15 @@ impl LogicalExpression {
                 };
                 self.tree.add(unary)
             }
-            Rule::TARGET => {
-                let target = Expression::Target(Target {
+            Rule::IDENTIFIER => {
+                let target = Expression::Identifier(Identifier {
                     inner: expr.as_str().to_string(),
                 });
                 self.tree.add(target)
             }
             // Primitive types
-            Rule::FLOAT => {
-                let literal = Expression::Literal(Value::Float(Float::from(
-                    expr.as_str().parse::<f64>().unwrap(),
-                )));
-                self.tree.add(literal)
-            }
-            Rule::INTEGER => {
-                let literal = Expression::Literal(Value::Integer(Integer::from(
-                    expr.as_str().parse::<i64>().unwrap(),
-                )));
-                self.tree.add(literal)
-            }
-            Rule::BOOL => {
-                let literal = match expr.as_str() {
-                    "TRUE" => Expression::Literal(Value::Boolean(true)),
-                    "FALSE" => Expression::Literal(Value::Boolean(false)),
-                    _ => return Err(ASTError::UnexpectedRule(expr.as_rule())),
-                };
-                self.tree.add(literal)
-            }
-            Rule::TEXT => {
-                let literal = Expression::Literal(Value::String(expr.as_str().to_string()));
-                self.tree.add(literal)
-            }
-            Rule::VALUE => {
-                let value = Value::from_pair(expr)?;
-                let literal = Expression::Literal(value);
+            Rule::FLOAT | Rule::INTEGER | Rule::BOOL | Rule::TEXT | Rule::VALUE => {
+                let literal = Expression::Literal(Value::from_pair(expr)?);
                 self.tree.add(literal)
             }
             _ => return Err(ASTError::UnexpectedRule(expr.as_rule())),
@@ -229,21 +202,10 @@ impl LogicalPlan {
                     input,
                 }
             }
-            Rule::project => {
-                let mut project_expressions = Vec::new();
-                for inner in pair.into_inner().into_iter() {
-                    let pair = inner.into_inner().next().unwrap();
-                    let alias = AliasExpression::parse_pair(pair)?;
-                    project_expressions.push(alias);
-                }
-
-                Algebra::Unary {
-                    alg: UnaryAlgebra::Project(Project {
-                        expression: project_expressions,
-                    }),
-                    input,
-                }
-            }
+            Rule::project => Algebra::Unary {
+                alg: UnaryAlgebra::Project(Project::from_pair(pair)?),
+                input,
+            },
             Rule::count_window => {
                 let mut inner = pair.into_inner();
                 let size = inner.next().unwrap().as_str().replace("size=", "");
@@ -260,7 +222,7 @@ impl LogicalPlan {
                 let size = Integer::from(size.parse::<i64>().unwrap());
                 Algebra::Unary {
                     alg: UnaryAlgebra::Window(Window::TumbleWindow {
-                        column: Some(Target::from(column)),
+                        column: Some(Identifier::from(column)),
                         size,
                     }),
                     input,
@@ -271,11 +233,11 @@ impl LogicalPlan {
                 let expr_clause = inner.next().unwrap();
                 let by_clause = inner.next().unwrap();
 
-                let alias = AliasExpression::parse_pair(expr_clause)?;
+                let alias = AliasExpression::from_pair(expr_clause)?;
 
                 let mut targets = Vec::new();
                 for target in by_clause.into_inner() {
-                    targets.push(Target::try_from(target)?);
+                    targets.push(Identifier::try_from(target)?);
                 }
 
                 let agg = Aggregate {
@@ -334,7 +296,7 @@ impl LogicalExpression {
             match expr {
                 Expression::Literal(literal) => folder.fold_literal(literal),
                 Expression::Escape(escape) => folder.fold_escape(escape),
-                Expression::Target(target) => folder.fold_target(target),
+                Expression::Identifier(target) => folder.fold_target(target),
                 Expression::Nullary { op } => folder.fold_nullary_expression(op),
                 Expression::UnaryExpression { op, expr: value } => {
                     let inner = self.fold_expression(*value, folder)?;

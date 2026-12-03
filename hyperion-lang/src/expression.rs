@@ -10,17 +10,17 @@ use crate::{
 };
 
 #[derive(Debug, PartialEq, Eq, Hash, Clone)]
-pub struct Target {
+pub struct Identifier {
     pub(crate) inner: String,
 }
 
-impl Target {
+impl Identifier {
     pub fn new(s: impl Into<String>) -> Self {
         Self { inner: s.into() }
     }
 }
 
-impl From<&str> for Target {
+impl From<&str> for Identifier {
     fn from(value: &str) -> Self {
         Self {
             inner: value.to_string(),
@@ -28,24 +28,24 @@ impl From<&str> for Target {
     }
 }
 
-impl From<String> for Target {
+impl From<String> for Identifier {
     fn from(value: String) -> Self {
         Self { inner: value }
     }
 }
 
-impl ToString for Target {
+impl ToString for Identifier {
     fn to_string(&self) -> String {
         self.inner.clone()
     }
 }
 
-impl TryFrom<Pair<'_, Rule>> for Target {
+impl TryFrom<Pair<'_, Rule>> for Identifier {
     type Error = ASTError;
 
     fn try_from(value: Pair<'_, Rule>) -> Result<Self, Self::Error> {
         match value.as_rule() {
-            Rule::TARGET => Ok(Target {
+            Rule::TARGET => Ok(Identifier {
                 inner: value.as_str().to_string(),
             }),
             _ => Err(ASTError::ParsingError(format!(
@@ -64,9 +64,9 @@ pub enum Expression {
     /// Literal expression
     /// Defines a literal value, i.e. a string or integer etc.
     Literal(Value),
-    /// Target expression
-    /// Defines a target, i.e., a column or table etc.
-    Target(Target),
+    /// Identifier expression
+    /// Defines a identifier, i.e., a column or table etc.
+    Identifier(Identifier),
 
     /// Nulary expression
     Nullary { op: NullExpOp },
@@ -94,7 +94,7 @@ impl Expression {
         match self {
             Expression::Escape(_) => ExpressionType::Escape,
             Expression::Literal(_) => ExpressionType::Literal,
-            Expression::Target(_) => ExpressionType::Target,
+            Expression::Identifier(_) => ExpressionType::Target,
             Expression::Nullary { op: _ } => ExpressionType::NullaryExpression,
             Expression::UnaryExpression { op: _, expr: _ } => ExpressionType::UnaryExpression,
             Expression::BinaryExpression {

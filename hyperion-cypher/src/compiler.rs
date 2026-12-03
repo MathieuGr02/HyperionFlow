@@ -64,7 +64,7 @@ impl AlgebraFolder for CypherQueryCompiler {
         project: &Project,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
-        for expr in project.expression.iter() {
+        for expr in project.expressions.iter() {
             let param_expr = expr.expression.fold(&mut CypherExpressionCompiler)?;
             let project_expr = CypherProject {
                 expr: param_expr,

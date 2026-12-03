@@ -23,8 +23,8 @@ use pest::iterators::Pair;
 
 use crate::{
     arena_tree::Ref,
-    ast::{ASTError, LogicalExpression},
-    expression::Target,
+    ast::{ASTError, FromPair, LogicalExpression},
+    expression::Identifier,
     parser::Rule,
 };
 
@@ -33,6 +33,7 @@ pub enum UnaryAlgebra {
     Filter(Filter),
     Project(Project),
     Window(Window),
+    Aggregate(Aggregate),
 }
 
 #[derive(Debug)]
@@ -42,14 +43,14 @@ pub enum Window {
     ///
     /// `size`: Number of events per window
     CountWindow {
-        column: Option<Target>,
+        column: Option<Identifier>,
         size: Integer,
     },
     /// `column`: Target time column
     ///
     /// `size`: Time interval size of window
     TumbleWindow {
-        column: Option<Target>,
+        column: Option<Identifier>,
         size: Integer,
     },
 }
@@ -61,26 +62,41 @@ pub struct Filter {
 
 #[derive(Debug)]
 pub struct Project {
-    pub expression: Vec<AliasExpression>,
+    pub expressions: Vec<AliasExpression>,
+}
+
+impl<'i> FromPair<'i> for Project {
+    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
+        let mut expression = Vec::new();
+        for inner in pair.into_inner().into_iter() {
+            let pair = inner.into_inner().next().unwrap();
+            let alias = AliasExpression::from_pair(pair)?;
+            expression.push(alias);
+        }
+
+        Ok(Self {
+            expressions: expression,
+        })
+    }
 }
 
 #[derive(Debug)]
 pub struct AliasExpression {
     pub expression: LogicalExpression,
-    pub alias: Option<Target>,
+    pub alias: Option<Identifier>,
 }
 
-impl AliasExpression {
-    pub fn parse_pair(pair: Pair<'_, Rule>) -> Result<AliasExpression, ASTError> {
+impl<'i> FromPair<'i> for AliasExpression {
+    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
         let alias = match pair.as_rule() {
-            Rule::TARGET => {
+            Rule::IDENTIFIER => {
                 let expr_ast = LogicalExpression::parse_pair(pair)?;
                 AliasExpression {
                     expression: expr_ast,
                     alias: None,
                 }
             }
-            Rule::alias => {
+            Rule::expr_alias => {
                 let mut rename_inner = pair.into_inner();
                 let project_expr = rename_inner.next().unwrap();
                 let target = rename_inner.next().unwrap();
@@ -90,7 +106,7 @@ impl AliasExpression {
 
                 AliasExpression {
                     expression: project_expr,
-                    alias: Some(Target {
+                    alias: Some(Identifier {
                         inner: target.to_string(),
                     }),
                 }
@@ -182,14 +198,10 @@ pub enum Algebra {
         left: Ref,
         right: Ref,
     },
-    Aggregate {
-        agg: Aggregate,
-        input: Ref,
-    },
 }
 
 #[derive(Debug)]
 pub struct Aggregate {
     pub expr: AliasExpression,
-    pub by: Vec<Target>,
+    pub by: Vec<Identifier>,
 }

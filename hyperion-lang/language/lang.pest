@@ -7,12 +7,13 @@ WHITESPACE = _{ " " | "\t" | NEWLINE }
 SQL_IDENTIFIER = @{ "SQL" }
 MQL_IDENTIFIER = @{ "MQL" }
 CYPHER_IDENTIFIER = @{ "CYPHER" }
-IDENTIFIER = _{ SQL_IDENTIFIER | MQL_IDENTIFIER | CYPHER_IDENTIFIER }
+STORE_IDENTIFIER = _{ SQL_IDENTIFIER | MQL_IDENTIFIER | CYPHER_IDENTIFIER }
 
 /// Target type. Allows for the definition of a target of a valid format.
 /// This can be fields, table / collections names etc.
 /// A target can for example have the format `_users` or `something_0`
-TARGET = @{ "_"* ~ ASCII_ALPHA+ ~ ( ASCII_ALPHANUMERIC | "_" )* }
+IDENTIFIER = @{ "_"* ~ ASCII_ALPHA+ ~ ( ASCII_ALPHANUMERIC | "_" )* }
+QUALIFIED_IDENTIFIER = { IDENTIFIER ~ ("." ~ IDENTIFIER)* }
 
 /// Integer type
 INTEGER = @{ ASCII_DIGIT+ }
@@ -54,12 +55,12 @@ algebra = {
 /// The into operation. Allows for the definition of where the algebraic operations should output to.
 ///
 /// Example: `INTO SQL(person)`
-into = { "INTO" ~ IDENTIFIER ~ "(" ~ TARGET ~ ")" }
+into = { "INTO" ~ STORE_IDENTIFIER ~ "(" ~ IDENTIFIER ~ ")" }
 
 /// The FROM operation. Allows for the defintion of where data, following algebraic operations operate on, should come from.
 ///
 /// Example: `FROM SQL(users)`
-from = { "FROM" ~ IDENTIFIER ~ "(" ~ TARGET ~ ")" }
+from = { "FROM" ~ STORE_IDENTIFIER ~ "(" ~ IDENTIFIER ~ ")" }
 
 /// The project operation. Allows for the projection of data.
 /// Can be escaped by the store identifiers (SQL, MQL, CYPHER)
@@ -67,15 +68,15 @@ from = { "FROM" ~ IDENTIFIER ~ "(" ~ TARGET ~ ")" }
 ///
 /// Example: `PROJECT name, age`
 project = { "PROJECT" ~ project_clause ~ ("," ~ project_clause)* }
-project_clause = { alias | TARGET }
-alias = { expr ~ "AS" ~ TARGET }
+project_clause = { expr_alias | IDENTIFIER }
+expr_alias = { expr ~ "AS" ~ IDENTIFIER }
 
 /// The filter operation. Allows for the filtering of data
 ///
 /// Example: `FILTER SQL(age > 25)`
 filter = { "FILTER" ~ expr }
 
-window = _{ "WINDOW." ~ (count_window | tumble_window) }
+window = _{ "WINDOW" ~ (count_window | tumble_window) }
 
 /// The counting window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set of a specified size
 ///
@@ -85,30 +86,36 @@ count_window = { "COUNT(" ~ ("size=" ~ INTEGER) ~ ")" }
 /// The tumble window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set over a time range
 ///
 /// Example: `WINDOW.TUMBLE(col=event_time, size=1)`
-tumble_window = { "TUMBLE(" ~ ("col=" ~ TARGET )? ~ "," ~ ("size=" ~ INTEGER) ~ ")" }
+tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER) ~ ")" }
 
 /// The aggregation operation. Allows for the aggregation of data over a group
 ///
 /// Example: `AGGREGATE SUM(age) AS sum BY lastname`
-aggregate = { "AGGREGATE" ~ aggregate_expr ~ "BY" ~ aggregate_by_clause }
+aggregate = { "AGGREGATE" ~ expr_alias ~ "BY" ~ aggregate_by_clause }
 
-aggregate_expr = { aggregate_function_types ~ "(" ~ TARGET ~ ")" ~ "AS" ~ TARGET }
-aggregate_function_types = { "MIN" | "MAX" | "AVG" | "SUM" | "COUNT" }
-
-aggregate_by_clause = { TARGET ~ ("," ~ TARGET)* }
+aggregate_by_clause = { IDENTIFIER ~ ("," ~ IDENTIFIER)* }
 
 /**************************
 EXPRESSION DEFINITIONS
 **************************/
 
-expr = { escaper | nullary_function | unary_math_functions | math_functions | boolean_functions | VALUE | TARGET }
+expr = { escaper
+    | functions
+    | math_functions
+    | boolean_functions
+    | VALUE
+    | IDENTIFIER
+}
 
-// Predefined nullary functions
-nullary_function = _{ current_timestamp }
-current_timestamp = { "CURRENT_TIMESTAMP" }
+functions = _{ nullary_function | unary_function | binary_function | nary_function }
+
+nullary_function = { IDENTIFIER ~ "()" }
+unary_function = { IDENTIFIER ~ "(" ~ expr ~ ")" }
+binary_function = { IDENTIFIER ~ "(" ~ expr ~ "," ~ expr ~ ")" }
+nary_function = { IDENTIFIER ~ "(" ~ expr ~ ("," ~ expr)+  }
 
 // Boolean operations
-boolean_functions = { (VALUE | TARGET) ~ (comparison ~ (VALUE | TARGET))+ }
+boolean_functions = { (VALUE | IDENTIFIER) ~ (comparison ~ (VALUE | IDENTIFIER))+ }
 
 comparison = _{ le | leq | ge | geq | eq | neq }
 combiner = _{ and | or }
@@ -123,7 +130,7 @@ or = { "OR" }
 neg = { "-" }
 
 // Math operations
-math_functions = { (NUMBER | TARGET ) ~ (math_primitive ~ (NUMBER | TARGET))+ }
+math_functions = { (NUMBER | IDENTIFIER ) ~ (math_primitive ~ (NUMBER | IDENTIFIER))+ }
 
 math_primitive = _{ add | sub | div | mul }
 add = { "+" }
@@ -131,17 +138,6 @@ sub = { "-" }
 div = { "/" }
 mul = { "*" }
 
-unary_callable = @{
-    "ABS"
-    | "CEILING"
-    | "COUNT"
-    | "EXP"
-    | "FLOOR"
-    | "SIGN"
-    | "SQRT"
-    | "SQUARE"
-}
-unary_math_functions = { unary_callable ~ "(" ~ expr ~ ")" }
 
 /**************************
 ESCAPER DEFINITIONS
@@ -163,4 +159,4 @@ mql_content = { ( !("{" | "}") ~ ANY | "{" ~ mql_content ~ "}" )* }
 
 /// Cypher escaper. Allows for the definition of raw Cypher queries
 cypher = _{ CYPHER_IDENTIFIER ~ "(" ~ cypher_content ~ ")" }
-cypher_content = { ( !("(" | ")") ~ ANY | "(" ~ sql_content ~ ")" )* }
+cypher_content = { ( !("(" | ")") ~ ANY | "(" ~ cypher_content ~ ")" )* }

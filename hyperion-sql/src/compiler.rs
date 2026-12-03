@@ -1,6 +1,6 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
-    expression::{BinExpOp, Target, UnExpOp},
+    expression::{BinExpOp, Identifier, UnExpOp},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
@@ -13,18 +13,18 @@ pub struct SQLQuery {
     pub insert: Option<SQLTarget>,
     pub project: Vec<SQLAlias>,
     pub filter: Option<SQLExpression>,
-    pub group_by: Vec<Target>,
+    pub group_by: Vec<Identifier>,
     pub source: SQLSource,
 }
 
 #[derive(Debug)]
 pub struct SQLAlias {
     expr: SQLExpression,
-    alias: Option<Target>,
+    alias: Option<Identifier>,
 }
 
 impl SQLQuery {
-    pub fn get_target_columns(&self) -> Vec<Target> {
+    pub fn get_target_columns(&self) -> Vec<Identifier> {
         let mut columns = Vec::new();
         for project_expr in self.project.iter() {
             match project_expr.alias.as_ref() {
@@ -119,7 +119,7 @@ pub struct SQLSource {
 #[derive(Debug)]
 pub struct SQLTarget {
     table: String,
-    columns: Vec<Target>,
+    columns: Vec<Identifier>,
 }
 
 pub struct SQLQueryCompiler;
@@ -169,7 +169,7 @@ impl AlgebraFolder for SQLQueryCompiler {
     ) -> Result<Self::Output, Self::Error> {
         let mut expr_compiler = SQLExpressionCompiler;
         dbg!(&project);
-        for expr in project.expression.iter() {
+        for expr in project.expressions.iter() {
             let expr_res = expr.expression.fold(&mut expr_compiler)?;
             let project_expr = SQLAlias {
                 expr: expr_res,
@@ -207,13 +207,13 @@ impl AlgebraFolder for SQLQueryCompiler {
                     // column >= X1
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
-                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
+                        left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(1).into(),
                     };
                     // column <= X2
                     let right = SQLExpression::Binary {
                         op: String::from("<="),
-                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
+                        left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(2).into(),
                     };
                     // column >= X1 AND column <= X2 => column in range [X1, X2]
@@ -236,13 +236,13 @@ impl AlgebraFolder for SQLQueryCompiler {
                     // column >= X1
                     let left = SQLExpression::Binary {
                         op: String::from(">="),
-                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
+                        left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(1).into(),
                     };
                     // column <= X2
                     let right = SQLExpression::Binary {
                         op: String::from("<="),
-                        left: SQLExpression::Identifier(Target::from(column.to_owned())).into(),
+                        left: SQLExpression::Identifier(Identifier::from(column.to_owned())).into(),
                         right: SQLExpression::PlaceHolder(2).into(),
                     };
                     // column >= X1 AND column <= X2 => column in range [X1, X2]
@@ -294,7 +294,7 @@ pub enum SQLExpression {
     PlaceHolder(usize),
     Raw(String),
     Literal(Value),
-    Identifier(Target),
+    Identifier(Identifier),
     Parentheses(Box<SQLExpression>),
     Unary {
         op: String,
@@ -363,7 +363,7 @@ impl ExpressionFolder for SQLExpressionCompiler {
         Ok(SQLExpression::Literal(literal.clone()))
     }
 
-    fn fold_target(&mut self, target: &Target) -> Result<Self::Output, Self::Error> {
+    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Identifier(target.to_owned()))
     }
 

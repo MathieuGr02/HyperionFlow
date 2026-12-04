@@ -7,7 +7,7 @@ mod ast_parse {
         let s = "FROM SQL(users)
             PROJECT EXP(age) AS age
             FILTER SQL(age > 25)
-            WINDOW COUNT(size=10)
+            WINDOW TUMBLE(col=_processing_time, size=10 SECONDS)
             AGGREGATE AVG(age) AS avg BY name
             INTO SQL(people)";
         let ast = LogicalPlan::parse(s);

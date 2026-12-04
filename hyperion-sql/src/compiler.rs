@@ -6,10 +6,7 @@ use hyperion_lang::{
 use hyperion_value::Value;
 use tracing::warn;
 
-use crate::{
-    database_type::DatabaseType,
-    stores::postgres::util::SQLError::{self, ASTError},
-};
+use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
 
 #[derive(Debug)]
 pub struct SQLQuery {
@@ -231,6 +228,7 @@ impl AlgebraFolder for SQLQueryCompiler {
             Window::TumbleWindow {
                 column: opt_column,
                 size: _,
+                unit: _,
             } => {
                 if let Some(column) = opt_column {
                     // column >= X1

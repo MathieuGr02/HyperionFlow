@@ -3,7 +3,7 @@ use pest::iterators::Pair;
 use crate::{
     ast::{ASTError, FromPair},
     expression::{alias::AliasExpression, identifier::Identifier},
-    parser::{LangParser, Rule},
+    parser::Rule,
 };
 
 #[derive(Debug)]

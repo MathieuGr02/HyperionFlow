@@ -15,6 +15,8 @@ STORE_IDENTIFIER = _{ SQL_IDENTIFIER | MQL_IDENTIFIER | CYPHER_IDENTIFIER }
 IDENTIFIER = @{ "_"* ~ ASCII_ALPHA+ ~ ( ASCII_ALPHANUMERIC | "_" )* }
 QUALIFIED_IDENTIFIER = { IDENTIFIER ~ ("." ~ IDENTIFIER)* }
 
+TIME_UNIT = { "SECONDS" | "MINUTES" | "HOURS"  }
+
 /// Integer type
 INTEGER = @{ ASCII_DIGIT+ }
 
@@ -85,8 +87,8 @@ count_window = { "COUNT(" ~ ("size=" ~ INTEGER) ~ ")" }
 
 /// The tumble window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set over a time range
 ///
-/// Example: `WINDOW.TUMBLE(col=event_time, size=1)`
-tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER) ~ ")" }
+/// Example: `WINDOW.TUMBLE(col=event_time, size=1 SECONDS)`
+tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER ~ TIME_UNIT)  ~ ")" }
 
 /// The aggregation operation. Allows for the aggregation of data over a group
 ///

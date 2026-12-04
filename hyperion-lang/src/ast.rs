@@ -6,6 +6,7 @@ use thiserror::Error;
 use crate::algebra::algebra::UnaryAlgebra;
 use crate::algebra::print::{CypherPrint, MQLPrint, SQLPrint};
 use crate::algebra::scan::{CypherScan, MQLScan, SQLScan};
+use crate::algebra::window::TimeUnit;
 use crate::algebra::{Aggregate, Print, Scan, Window};
 use crate::arena_tree::{ArenaTree, Ref};
 use crate::expression::{Escape, Identifier, UnExpOp};
@@ -244,13 +245,15 @@ impl LogicalPlan {
             }
             Rule::tumble_window => {
                 let mut inner = pair.into_inner();
-                let column = inner.next().unwrap().as_str().to_string();
-                let size = inner.next().unwrap().as_str().replace("size=", "");
+                let column = inner.next().unwrap();
+                let size = inner.next().unwrap().as_str();
+                let unit = inner.next().unwrap();
                 let size = Integer::from(size.parse::<i64>().unwrap());
                 Algebra::Unary {
                     alg: UnaryAlgebra::Window(Window::TumbleWindow {
-                        column: Some(Identifier::from(column)),
+                        column: Some(Identifier::from_pair(column)?),
                         size,
+                        unit: TimeUnit::from_pair(unit)?,
                     }),
                     input,
                 }

@@ -210,6 +210,7 @@ impl AlgebraFolder for MQLQueryCompiler {
             Window::TumbleWindow {
                 column: opt_column,
                 size: _,
+                unit: _,
             } => {
                 if let Some(column) = opt_column {
                     let mut param_expr = ParameterisedMQLExpression::new();

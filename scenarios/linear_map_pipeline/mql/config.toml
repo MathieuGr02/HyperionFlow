@@ -41,7 +41,7 @@ name = "test_task"
 query = """
     FROM MQL(raw)
     PROJECT id, EXP(value) AS value
-    COUNT_WINDOW(size=10)
+    WINDOW COUNT(size=10)
     INTO MQL(processed)
     """
 

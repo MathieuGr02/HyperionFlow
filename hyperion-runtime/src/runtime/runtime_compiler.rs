@@ -60,7 +60,11 @@ impl AlgebraFolder for RuntimeCompiler {
             Window::CountWindow { size, column: _ } => {
                 TriggerType::CountTrigger(CountTrigger::new(size.as_i64() as usize))
             }
-            Window::TumbleWindow { column: _, size: _ } => todo!(),
+            Window::TumbleWindow {
+                column: _,
+                size: _,
+                unit: _,
+            } => todo!(),
         };
         input.trigger_type = Some(trigger);
         Ok(input)

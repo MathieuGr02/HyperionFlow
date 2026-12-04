@@ -1,8 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    process::exit,
-};
+use std::{fs, path::PathBuf, process::exit};
 
 use hyperion_core::{
     components::{sink::SinkError, source::SourceError, store::error::StoreError, task::TaskError},

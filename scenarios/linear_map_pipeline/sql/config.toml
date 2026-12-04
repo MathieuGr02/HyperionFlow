@@ -47,7 +47,7 @@ name = "MQL_TASK"
 query = """
     FROM SQL(raw)
     PROJECT id, EXP(value) AS value
-    WINDOW COUNT(size=10)
+    WINDOW TUMBLE(col=_processing_time,size=10)
     INTO SQL(processed)
     """
 

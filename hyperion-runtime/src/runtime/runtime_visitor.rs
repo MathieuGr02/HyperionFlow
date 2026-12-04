@@ -59,7 +59,11 @@ impl AlgebraMutVisitor for RuntimeVisitor {
                     column.replace(self.default_time_column.clone());
                 }
             }
-            Window::TumbleWindow { column, size: _ } => {
+            Window::TumbleWindow {
+                column,
+                size: _,
+                unit: _,
+            } => {
                 if column.is_none() {
                     column.replace(self.default_time_column.clone());
                 }

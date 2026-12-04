@@ -11,6 +11,8 @@ pub struct ProcessMessage<T: MessageType> {
 
 pub trait MessageType: Debug {}
 
+/// The Range MessageType.
+/// Defines a time range.
 #[derive(Debug)]
 pub struct Range {
     pub lower: Timestamp,

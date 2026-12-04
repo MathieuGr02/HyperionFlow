@@ -44,6 +44,26 @@ impl Trigger for TriggerType {
     }
 }
 
+/*
+#[derive(Debug)]
+pub struct WindowTrigger {}
+
+impl Trigger for WindowTrigger {
+    type ActionType = Range;
+
+    fn on_event<'event>(
+        &mut self,
+        event: EventRecord<'event>,
+    ) -> Result<TriggerAction<Self::ActionType>, TriggerError> {
+        event.ingestion_time
+        todo!()
+    }
+
+    fn reset(&mut self) {
+        todo!()
+    }
+}*/
+
 /// The [CountTrigger] is a trigger which fires after `max` events have been observed
 #[derive(Debug, Deserialize)]
 pub struct CountTrigger {

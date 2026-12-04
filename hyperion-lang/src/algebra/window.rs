@@ -1,6 +1,28 @@
 use hyperion_value::Integer;
+use pest::iterators::Pair;
 
-use crate::expression::identifier::Identifier;
+use crate::{ast::FromPair, expression::identifier::Identifier, parser::Rule};
+
+#[derive(Debug)]
+pub enum TimeUnit {
+    Seconds,
+    Minutes,
+    Hours,
+}
+
+impl<'i> FromPair<'i> for TimeUnit {
+    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, crate::ast::ASTError> {
+        match pair.as_str() {
+            "SECONDS" => Ok(TimeUnit::Seconds),
+            "MINUTES" => Ok(TimeUnit::Minutes),
+            "HOURS" => Ok(TimeUnit::Hours),
+            _ => Err(crate::ast::ASTError::UnexpectedRuleValue {
+                rule: Rule::TIME_UNIT,
+                value: pair.as_str().to_string(),
+            }),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub enum Window {
@@ -14,9 +36,10 @@ pub enum Window {
     },
     /// `column`: Target time column
     ///
-    /// `size`: Time interval size of window
+    /// `size`: Time interval size of window in seconds
     TumbleWindow {
         column: Option<Identifier>,
         size: Integer,
+        unit: TimeUnit,
     },
 }

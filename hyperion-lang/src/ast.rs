@@ -1,17 +1,18 @@
+use std::{error, vec};
+
 use pest::{Parser, iterators::Pair};
 use thiserror::Error;
 
-use crate::algebra::{
-    Aggregate, AliasExpression, CypherPrint, CypherScan, MQLPrint, MQLScan, SQLPrint, SQLScan,
-    StorePrint, StoreScan, Window,
-};
+use crate::algebra::algebra::UnaryAlgebra;
+use crate::algebra::print::{CypherPrint, MQLPrint, SQLPrint};
+use crate::algebra::scan::{CypherScan, MQLScan, SQLScan};
+use crate::algebra::{Aggregate, Print, Scan, Window};
 use crate::arena_tree::{ArenaTree, Ref};
-use crate::expression::{ExpressionType, Identifier, UnExpOp};
+use crate::expression::{Escape, Identifier, UnExpOp};
 use crate::folder::{AlgebraFolder, ExpressionFolder};
-use crate::parser::Rule::{expr, unary_function};
 use crate::visitor::{AlgebraMutVisitor, AlgebraVisitor};
 use crate::{
-    algebra::{Algebra, Filter, Project, UnaryAlgebra},
+    algebra::{Algebra, Filter, Project},
     expression::Expression,
     parser::{LangParser, Rule},
 };
@@ -28,8 +29,12 @@ pub enum ASTError {
     ParsingError(String),
     #[error("Missing rule: {0:?}")]
     MissingRule(Rule),
-    #[error("Unexpected rule {0:?}")]
-    UnexpectedRule(Rule),
+    #[error("Unexpected rule ({found:?}), expected ({expected:?})")]
+    UnexpectedRule { expected: Vec<Rule>, found: Rule },
+    #[error("Unexpected value ({value}) for rule ({rule:?})")]
+    UnexpectedRuleValue { rule: Rule, value: String },
+    #[error("Function ({0}) doesn't exist")]
+    NonExistingFunction(String),
 }
 
 #[derive(Debug, Default)]
@@ -79,10 +84,7 @@ impl LogicalExpression {
                 self.build_expression(inner.next().unwrap())?
             }
             Rule::escaper => {
-                let mut inner = expr.into_inner();
-                let _identifier = inner.next().unwrap();
-                let content = inner.next().unwrap().as_str();
-                let escape = Expression::Escape(content.to_owned());
+                let escape = Expression::Escape(Escape::from_pair(expr)?);
                 self.tree.add(escape)
             }
             Rule::unary_function => {
@@ -100,9 +102,7 @@ impl LogicalExpression {
                 self.tree.add(unary)
             }
             Rule::IDENTIFIER => {
-                let target = Expression::Identifier(Identifier {
-                    inner: expr.as_str().to_string(),
-                });
+                let target = Expression::Identifier(Identifier::from_pair(expr)?);
                 self.tree.add(target)
             }
             // Primitive types
@@ -110,7 +110,22 @@ impl LogicalExpression {
                 let literal = Expression::Literal(Value::from_pair(expr)?);
                 self.tree.add(literal)
             }
-            _ => return Err(ASTError::UnexpectedRule(expr.as_rule())),
+            _ => {
+                return Err(ASTError::UnexpectedRule {
+                    expected: vec![
+                        Rule::expr,
+                        Rule::escaper,
+                        Rule::unary_function,
+                        Rule::IDENTIFIER,
+                        Rule::FLOAT,
+                        Rule::INTEGER,
+                        Rule::BOOL,
+                        Rule::TEXT,
+                        Rule::VALUE,
+                    ],
+                    found: expr.as_rule(),
+                });
+            }
         };
 
         Ok(expr_ref)
@@ -163,13 +178,18 @@ impl LogicalPlan {
                 let target = inner.next().unwrap().as_str().to_string();
 
                 let print = match identifier.as_rule() {
-                    Rule::SQL_IDENTIFIER => StorePrint::SQLPrint(SQLPrint { table: target }),
-                    Rule::MQL_IDENTIFIER => StorePrint::MQLPrint(MQLPrint { collection: target }),
-                    Rule::CYPHER_IDENTIFIER => {
-                        StorePrint::CypherPrint(CypherPrint { graph: target })
-                    }
+                    Rule::SQL_IDENTIFIER => Print::SQLPrint(SQLPrint { table: target }),
+                    Rule::MQL_IDENTIFIER => Print::MQLPrint(MQLPrint { collection: target }),
+                    Rule::CYPHER_IDENTIFIER => Print::CypherPrint(CypherPrint { graph: target }),
                     _ => {
-                        return Err(ASTError::UnexpectedRule(identifier.as_rule()));
+                        return Err(ASTError::UnexpectedRule {
+                            expected: vec![
+                                Rule::SQL_IDENTIFIER,
+                                Rule::MQL_IDENTIFIER,
+                                Rule::CYPHER_IDENTIFIER,
+                            ],
+                            found: identifier.as_rule(),
+                        });
                     }
                 };
 
@@ -181,11 +201,18 @@ impl LogicalPlan {
                 let target = inner.next().unwrap().as_str().to_string();
 
                 let scan = match identifier.as_rule() {
-                    Rule::SQL_IDENTIFIER => StoreScan::SQLScan(SQLScan { table: target }),
-                    Rule::MQL_IDENTIFIER => StoreScan::MQLScan(MQLScan { collection: target }),
-                    Rule::CYPHER_IDENTIFIER => StoreScan::CypherScan(CypherScan {}),
+                    Rule::SQL_IDENTIFIER => Scan::SQLScan(SQLScan { table: target }),
+                    Rule::MQL_IDENTIFIER => Scan::MQLScan(MQLScan { collection: target }),
+                    Rule::CYPHER_IDENTIFIER => Scan::CypherScan(CypherScan {}),
                     _ => {
-                        return Err(ASTError::UnexpectedRule(identifier.as_rule()));
+                        return Err(ASTError::UnexpectedRule {
+                            expected: vec![
+                                Rule::SQL_IDENTIFIER,
+                                Rule::MQL_IDENTIFIER,
+                                Rule::CYPHER_IDENTIFIER,
+                            ],
+                            found: identifier.as_rule(),
+                        });
                     }
                 };
 
@@ -228,26 +255,24 @@ impl LogicalPlan {
                     input,
                 }
             }
-            Rule::aggregate => {
-                let mut inner = pair.into_inner();
-                let expr_clause = inner.next().unwrap();
-                let by_clause = inner.next().unwrap();
-
-                let alias = AliasExpression::from_pair(expr_clause)?;
-
-                let mut targets = Vec::new();
-                for target in by_clause.into_inner() {
-                    targets.push(Identifier::try_from(target)?);
-                }
-
-                let agg = Aggregate {
-                    expr: alias,
-                    by: targets,
-                };
-
-                Algebra::Aggregate { agg, input }
+            Rule::aggregate => Algebra::Unary {
+                alg: UnaryAlgebra::Aggregate(Aggregate::from_pair(pair)?),
+                input,
+            },
+            _ => {
+                return Err(ASTError::UnexpectedRule {
+                    expected: vec![
+                        Rule::from,
+                        Rule::into,
+                        Rule::filter,
+                        Rule::project,
+                        Rule::count_window,
+                        Rule::tumble_window,
+                        Rule::aggregate,
+                    ],
+                    found: pair.as_rule(),
+                });
             }
-            _ => return Err(ASTError::UnexpectedRule(pair.as_rule())),
         };
 
         let index = self.tree.add(alg);
@@ -267,10 +292,16 @@ impl<'i> FromPair<'i> for Value {
             Rule::BOOL => match pair.as_str() {
                 "TRUE" => Ok(Value::Boolean(true)),
                 "FALSE" => Ok(Value::Boolean(false)),
-                _ => Err(ASTError::UnexpectedRule(pair.as_rule())),
+                _ => Err(ASTError::UnexpectedRuleValue {
+                    rule: pair.as_rule(),
+                    value: pair.as_str().to_string(),
+                }),
             },
             Rule::TEXT => Ok(Value::String(pair.as_str().to_string())),
-            _ => Err(ASTError::UnexpectedRule(pair.as_rule())),
+            _ => Err(ASTError::UnexpectedRule {
+                expected: vec![Rule::FLOAT, Rule::INTEGER, Rule::BOOL, Rule::TEXT],
+                found: pair.as_rule(),
+            }),
         }
     }
 }
@@ -345,6 +376,7 @@ impl LogicalPlan {
                         UnaryAlgebra::Filter(filter) => visitor.visit_filter(filter),
                         UnaryAlgebra::Project(project) => visitor.visit_project(project),
                         UnaryAlgebra::Window(window) => visitor.visit_window(window),
+                        UnaryAlgebra::Aggregate(aggregate) => visitor.visit_aggregate(aggregate),
                     }
                 }
                 Algebra::Binary {
@@ -352,10 +384,6 @@ impl LogicalPlan {
                     left: _,
                     right: _,
                 } => todo!(),
-                Algebra::Aggregate { agg, input } => {
-                    self.visit_algebra(*input, visitor)?;
-                    visitor.visit_aggregate(agg)
-                }
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())
@@ -389,9 +417,6 @@ impl LogicalPlan {
                 left,
                 right,
             }) => vec![left.clone(), right.clone()],
-            Some(Algebra::Aggregate { agg: _, input }) => {
-                vec![input.clone()]
-            }
             None => return Err(ASTError::ParsingError(format!("Invalid index {}", index)).into()),
         };
 
@@ -406,13 +431,13 @@ impl LogicalPlan {
                 UnaryAlgebra::Filter(filter) => visitor.visit_filter_mut(filter),
                 UnaryAlgebra::Project(project) => visitor.visit_project_mut(project),
                 UnaryAlgebra::Window(window) => visitor.visit_window_mut(window),
+                UnaryAlgebra::Aggregate(aggregate) => visitor.visit_aggregate_mut(aggregate),
             },
             Some(Algebra::Binary {
                 alg: _,
                 left: _,
                 right: _,
             }) => todo!(),
-            Some(Algebra::Aggregate { agg, input: _ }) => visitor.visit_aggregate_mut(agg),
             None => return Err(ASTError::ParsingError(format!("Invalid index {}", index)).into()),
         }
     }
@@ -444,6 +469,9 @@ impl LogicalPlan {
                         UnaryAlgebra::Filter(filter) => folder.fold_filter(filter, inner),
                         UnaryAlgebra::Project(project) => folder.fold_project(project, inner),
                         UnaryAlgebra::Window(window) => folder.fold_window(window, inner),
+                        UnaryAlgebra::Aggregate(aggregate) => {
+                            folder.fold_aggregate(aggregate, inner)
+                        }
                     }
                 }
                 // Tree node
@@ -456,10 +484,6 @@ impl LogicalPlan {
                 }
                 // Leaf node
                 Algebra::Scan(scan) => folder.fold_scan(scan),
-                Algebra::Aggregate { agg, input } => {
-                    let inner = self.fold_algebra(*input, folder)?;
-                    folder.fold_aggregate(agg, inner)
-                }
             }
         } else {
             Err(ASTError::ParsingError(format!("Invalid index {}", index)).into())

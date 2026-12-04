@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Aggregate, Filter, Project, Scan, Print, Scanow},
     folder::AlgebraFolder,
 };
 
@@ -22,13 +22,13 @@ impl AlgebraFolder for RuntimeCompiler {
     type Output = RuntimeAlgebra;
     type Error = EngineError;
 
-    fn fold_scan(&mut self, _scan: &StoreScan) -> Result<Self::Output, Self::Error> {
+    fn fold_scan(&mut self, _scan: &Scan) -> Result<Self::Output, Self::Error> {
         Ok(RuntimeAlgebra { trigger_type: None })
     }
 
     fn fold_print(
         &mut self,
-        _print: &StorePrint,
+        _print: &Print,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         Ok(input)

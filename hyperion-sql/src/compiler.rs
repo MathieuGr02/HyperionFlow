@@ -1,12 +1,15 @@
 use hyperion_lang::{
-    algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
-    expression::{BinExpOp, Identifier, UnExpOp},
+    algebra::{Aggregate, Filter, Print, Project, Scan, Window},
+    expression::{BinExpOp, Escape, Identifier, UnExpOp, escape::StoreIdentifier},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
 use tracing::warn;
 
-use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
+use crate::{
+    database_type::DatabaseType,
+    stores::postgres::util::SQLError::{self, ASTError},
+};
 
 #[derive(Debug)]
 pub struct SQLQuery {
@@ -128,9 +131,9 @@ impl AlgebraFolder for SQLQueryCompiler {
     type Output = SQLQuery;
     type Error = SQLError;
 
-    fn fold_scan(&mut self, scan: &StoreScan) -> Result<Self::Output, Self::Error> {
+    fn fold_scan(&mut self, scan: &Scan) -> Result<Self::Output, Self::Error> {
         match scan {
-            StoreScan::SQLScan(sql_scan) => Ok(SQLQuery {
+            Scan::SQLScan(sql_scan) => Ok(SQLQuery {
                 insert: None,
                 project: Vec::new(),
                 filter: None,
@@ -145,12 +148,12 @@ impl AlgebraFolder for SQLQueryCompiler {
 
     fn fold_print(
         &mut self,
-        print: &StorePrint,
+        print: &Print,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         let columns = input.get_target_columns();
         match print {
-            StorePrint::SQLPrint(sql_print) => {
+            Print::SQLPrint(sql_print) => {
                 let target = SQLTarget {
                     table: sql_print.table.clone(),
                     columns,
@@ -355,8 +358,16 @@ impl ExpressionFolder for SQLExpressionCompiler {
     type Output = SQLExpression;
     type Error = SQLError;
 
-    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error> {
-        Ok(SQLExpression::Raw(escape.to_owned()))
+    fn fold_escape(&mut self, escape: &Escape) -> Result<Self::Output, Self::Error> {
+        if escape.get_identifier().ne(&StoreIdentifier::SQL) {
+            return Err(SQLError::UnsupportedType(format!(
+                "Invalid escape identifier. Expected {} got {}",
+                StoreIdentifier::SQL,
+                escape.get_identifier()
+            )));
+        }
+
+        Ok(SQLExpression::Raw(escape.to_string()))
     }
 
     fn fold_literal(&mut self, literal: &Value) -> Result<Self::Output, Self::Error> {

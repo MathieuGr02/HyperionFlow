@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Aggregate, AliasExpression, Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Aggregate, AliasExpression, Filter, Project, Scan, Print, Scanow},
     ast::LogicalExpression,
     expression::{Expression, Identifier, NullExpOp},
     visitor::AlgebraMutVisitor,
@@ -27,11 +27,11 @@ impl AlgebraMutVisitor for RuntimeVisitor {
     type Output = ();
     type Error = EngineError;
 
-    fn visit_scan_mut(&mut self, _scan: &mut StoreScan) -> Result<Self::Output, Self::Error> {
+    fn visit_scan_mut(&mut self, _scan: &mut Scan) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 
-    fn visit_print_mut(&mut self, _print: &mut StorePrint) -> Result<Self::Output, Self::Error> {
+    fn visit_print_mut(&mut self, _print: &mut Print) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 

@@ -124,7 +124,7 @@ mod expression_folder {
         let query = format!(
             "FROM SQL(users)
             PROJECT age FILTER EXP(age)
-            WINDOW.TUMBLE(col=_processing_time, size=10)
+            WINDOW TUMBLE(col=_processing_time, size=10)
             INTO SQL(people)"
         );
 
@@ -164,7 +164,7 @@ mod expression_folder {
             "FROM SQL(users)
             PROJECT age
             FILTER EXP(age)
-            WINDOW.TUMBLE(col=_processing_time, size=10)
+            WINDOW TUMBLE(col=_processing_time, size=10)
             AGGREGATE AVG(age) AS avg BY lastname
             INTO SQL(people)"
         );

@@ -1,8 +1,8 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Filter, Print, Project, Scan, Window},
     arena_tree::{ArenaTree, Ref},
     ast::{ASTError, LogicalExpression},
-    expression::{BinExpOp, Identifier, UnExpOp},
+    expression::{BinExpOp, Escape, Identifier, UnExpOp, escape::StoreIdentifier},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
@@ -95,9 +95,9 @@ impl AlgebraFolder for MQLQueryCompiler {
     type Output = MQLQuery;
     type Error = MQLError;
 
-    fn fold_scan(&mut self, scan: &StoreScan) -> Result<Self::Output, Self::Error> {
+    fn fold_scan(&mut self, scan: &Scan) -> Result<Self::Output, Self::Error> {
         match scan {
-            StoreScan::MQLScan(mqlscan) => Ok(MQLQuery {
+            Scan::MQLScan(mqlscan) => Ok(MQLQuery {
                 target: None,
                 filter: None,
                 project: Vec::new(),
@@ -111,11 +111,11 @@ impl AlgebraFolder for MQLQueryCompiler {
 
     fn fold_print(
         &mut self,
-        print: &StorePrint,
+        print: &Print,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         match print {
-            StorePrint::MQLPrint(mqlprint) => {
+            Print::MQLPrint(mqlprint) => {
                 let target = MQLTarget {
                     collection: mqlprint.collection.clone(),
                 };
@@ -257,6 +257,14 @@ impl AlgebraFolder for MQLQueryCompiler {
             }
         }
     }
+
+    fn fold_aggregate(
+        &mut self,
+        aggregate: &hyperion_lang::algebra::Aggregate,
+        input: Self::Output,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
 }
 
 #[derive(Debug)]
@@ -356,8 +364,16 @@ impl ExpressionFolder for MQLExpressionCompiler {
     type Output = Ref;
     type Error = MQLError;
 
-    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error> {
-        let doc = bson::to_document(escape).map_err(|e| MQLError::Custom(e.to_string()))?;
+    fn fold_escape(&mut self, escape: &Escape) -> Result<Self::Output, Self::Error> {
+        if escape.get_identifier().ne(&StoreIdentifier::MQL) {
+            return Err(MQLError::Custom(format!(
+                "Invalid escape identifier. Expected {} got {}",
+                StoreIdentifier::MQL,
+                escape.get_identifier()
+            )));
+        }
+        let doc =
+            bson::to_document(&escape.to_string()).map_err(|e| MQLError::Custom(e.to_string()))?;
         let expr = MQLExpression::Raw(doc);
         let index = self.expr.tree.add(expr);
 

@@ -1,66 +1,21 @@
 use std::fmt::Display;
 
+use crate::parser::Rule;
 use hyperion_value::Value;
 use pest::iterators::Pair;
 
 use crate::{
     arena_tree::Ref,
     ast::{ASTError, FromPair},
-    parser::Rule,
+    expression::{BinExpOp, Escape, Identifier, NullExpOp, UnExpOp},
 };
-
-#[derive(Debug, PartialEq, Eq, Hash, Clone)]
-pub struct Identifier {
-    pub(crate) inner: String,
-}
-
-impl Identifier {
-    pub fn new(s: impl Into<String>) -> Self {
-        Self { inner: s.into() }
-    }
-}
-
-impl From<&str> for Identifier {
-    fn from(value: &str) -> Self {
-        Self {
-            inner: value.to_string(),
-        }
-    }
-}
-
-impl From<String> for Identifier {
-    fn from(value: String) -> Self {
-        Self { inner: value }
-    }
-}
-
-impl ToString for Identifier {
-    fn to_string(&self) -> String {
-        self.inner.clone()
-    }
-}
-
-impl TryFrom<Pair<'_, Rule>> for Identifier {
-    type Error = ASTError;
-
-    fn try_from(value: Pair<'_, Rule>) -> Result<Self, Self::Error> {
-        match value.as_rule() {
-            Rule::TARGET => Ok(Identifier {
-                inner: value.as_str().to_string(),
-            }),
-            _ => Err(ASTError::ParsingError(format!(
-                "Error parsing pair to target"
-            ))),
-        }
-    }
-}
 
 #[derive(Debug)]
 pub enum Expression {
     // Leaf node expressions
     /// Escape expression
     /// Defines an expression where the query parsing is escaped and a raw query is defined
-    Escape(String),
+    Escape(Escape),
     /// Literal expression
     /// Defines a literal value, i.e. a string or integer etc.
     Literal(Value),
@@ -131,11 +86,6 @@ impl Display for ExpressionType {
     }
 }
 
-#[derive(Debug)]
-pub enum NullExpOp {
-    CurrentTimestamp,
-}
-
 pub enum AggOp {
     Avg,
     Sum,
@@ -152,64 +102,7 @@ impl<'i> FromPair<'i> for AggOp {
             "MAX" => Ok(Self::Max),
             "MIN" => Ok(Self::Min),
             "COUNT" => Ok(Self::Count),
-            _ => Err(ASTError::ParsingError(format!(
-                "Aggregate function {} doesn't exist",
-                pair.as_str()
-            ))),
+            _ => Err(ASTError::NonExistingFunction(pair.as_str().to_string())),
         }
-    }
-}
-
-#[derive(Debug)]
-pub enum UnExpOp {
-    // Single row
-    Abs,
-    Ceiling,
-    Count,
-    Exp,
-    Floor,
-    Sign,
-    Sqrt,
-    Square,
-}
-
-impl<'i> FromPair<'i> for UnExpOp {
-    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
-        match pair.as_str() {
-            "ABS" => Ok(Self::Abs),
-            "CEILING" => Ok(Self::Ceiling),
-            "COUNT" => Ok(Self::Count),
-            "EXP" => Ok(Self::Exp),
-            "FLOOR" => Ok(Self::Floor),
-            "SIGN" => Ok(Self::Sign),
-            "SQRT" => Ok(Self::Sqrt),
-            "SQUARE" => Ok(Self::Square),
-            _ => Err(ASTError::ParsingError(format!(
-                "Unary function {} doesn't exist",
-                pair.as_str()
-            ))),
-        }
-    }
-}
-
-#[derive(Debug)]
-pub enum BinExpOp {
-    // Boolean expressions
-    Eq,
-    Geq,
-    Leq,
-    Between,
-}
-
-impl Display for BinExpOp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let s = match self {
-            BinExpOp::Eq => "EQ",
-            BinExpOp::Geq => "GEQ",
-            BinExpOp::Leq => "LEQ",
-            BinExpOp::Between => "BETWEEN",
-        };
-
-        write!(f, "{s}")
     }
 }

@@ -1,9 +1,9 @@
 use hyperion_value::Value;
 
 use crate::{
-    algebra::{Aggregate, Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     ast::ASTError,
-    expression::{BinExpOp, NullExpOp, Identifier, UnExpOp},
+    expression::{BinExpOp, Escape, Identifier, NullExpOp, UnExpOp},
 };
 
 /// The AlgebraFolder trait.
@@ -15,13 +15,13 @@ pub trait AlgebraFolder {
 
     /// Fold of the [`Algebra::Scan`] type.
     /// The [`StoreScan`] is a leaf node algebra definition and therefor has no input
-    fn fold_scan(&mut self, scan: &StoreScan) -> Result<Self::Output, Self::Error>;
+    fn fold_scan(&mut self, scan: &Scan) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Algebra::Print`] type.
     /// The [`StorePrint`] is a root node algebra definition
     fn fold_print(
         &mut self,
-        print: &StorePrint,
+        print: &Print,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error>;
 
@@ -63,7 +63,7 @@ pub trait ExpressionFolder {
 
     /// Fold of the [`Expression:Escape`] type.
     /// The `Escape` is a leaf node expression.
-    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error>;
+    fn fold_escape(&mut self, escape: &Escape) -> Result<Self::Output, Self::Error>;
 
     /// Fold of the [`Expression::Literal`] type.
     /// The `Literal` is a leaf node expression.

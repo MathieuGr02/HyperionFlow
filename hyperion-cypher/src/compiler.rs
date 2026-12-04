@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Filter, Project, StorePrint, StoreScan, Window},
+    algebra::{Filter, Print, Project, Scan, Window},
     expression::{BinExpOp, UnExpOp},
     folder::{AlgebraFolder, ExpressionFolder},
 };
@@ -41,9 +41,9 @@ impl AlgebraFolder for CypherQueryCompiler {
     type Output = CypherQuery;
     type Error = CypherError;
 
-    fn fold_scan(&mut self, scan: &StoreScan) -> Result<Self::Output, Self::Error> {
+    fn fold_scan(&mut self, scan: &Scan) -> Result<Self::Output, Self::Error> {
         match scan {
-            StoreScan::CypherScan(cypher_scan) => Ok(CypherQuery {
+            Scan::CypherScan(cypher_scan) => Ok(CypherQuery {
                 project: Vec::new(),
                 filter: None,
             }),
@@ -53,7 +53,7 @@ impl AlgebraFolder for CypherQueryCompiler {
 
     fn fold_print(
         &mut self,
-        print: &StorePrint,
+        print: &Print,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         Ok(input)

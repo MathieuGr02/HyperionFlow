@@ -95,7 +95,8 @@ tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER
 /// Example: `AGGREGATE SUM(age) AS sum BY lastname`
 aggregate = { "AGGREGATE" ~ expr_alias ~ "BY" ~ aggregate_by_clause }
 
-aggregate_by_clause = { IDENTIFIER ~ ("," ~ IDENTIFIER)* }
+aggregate_by_clause = { aggregate_by_window? ~ IDENTIFIER ~ ("," ~ IDENTIFIER)* }
+aggregate_by_window = { "$WINDOW" }
 
 /**************************
 EXPRESSION DEFINITIONS

@@ -18,3 +18,6 @@ pub use scan::Scan;
 
 pub mod print;
 pub use print::Print;
+
+pub mod group_by;
+pub use group_by::GroupBy;

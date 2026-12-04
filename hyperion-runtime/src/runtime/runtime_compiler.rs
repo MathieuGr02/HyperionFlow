@@ -1,10 +1,11 @@
 use hyperion_lang::{
-    algebra::{Aggregate, Filter, Print, Project, Scan, Window},
+    algebra::{Aggregate, Filter, Print, Project, Scan, Window, window::TimeUnit},
     folder::AlgebraFolder,
 };
+use hyperion_value::Timestamp;
 
 use crate::{
-    config::trigger::{CountTrigger, TriggerType},
+    config::trigger::{CountTrigger, TriggerType, WindowTrigger},
     runtime::engine::EngineError,
 };
 
@@ -62,9 +63,23 @@ impl AlgebraFolder for RuntimeCompiler {
             }
             Window::TumbleWindow {
                 column: _,
-                size: _,
-                unit: _,
-            } => todo!(),
+                size,
+                unit,
+            } => {
+                let size = match unit {
+                    TimeUnit::Seconds => size.as_i64(),
+                    TimeUnit::Minutes => size.as_i64() * 60,
+                    TimeUnit::Hours => size.as_i64() * 60 * 60,
+                };
+                let lower = Timestamp::now();
+                let mut upper = Timestamp::now();
+                upper.delay(size);
+                TriggerType::TumbleWindowTrigger(WindowTrigger {
+                    size: size,
+                    lower_timestamp: upper,
+                    upper_timestamp: lower,
+                })
+            }
         };
         input.trigger_type = Some(trigger);
         Ok(input)

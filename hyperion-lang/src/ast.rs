@@ -7,7 +7,7 @@ use crate::algebra::algebra::UnaryAlgebra;
 use crate::algebra::print::{CypherPrint, MQLPrint, SQLPrint};
 use crate::algebra::scan::{CypherScan, MQLScan, SQLScan};
 use crate::algebra::window::TimeUnit;
-use crate::algebra::{Aggregate, Print, Scan, Window};
+use crate::algebra::{Aggregate, GroupBy, Print, Scan, Window};
 use crate::arena_tree::{ArenaTree, Ref};
 use crate::expression::{Escape, Identifier, UnExpOp};
 use crate::folder::{AlgebraFolder, ExpressionFolder};
@@ -251,7 +251,10 @@ impl LogicalPlan {
                 let size = Integer::from(size.parse::<i64>().unwrap());
                 Algebra::Unary {
                     alg: UnaryAlgebra::Window(Window::TumbleWindow {
-                        column: Some(Identifier::from_pair(column)?),
+                        column: Some(GroupBy {
+                            columns: vec![column],
+                            window: ,
+                        }),
                         size,
                         unit: TimeUnit::from_pair(unit)?,
                     }),

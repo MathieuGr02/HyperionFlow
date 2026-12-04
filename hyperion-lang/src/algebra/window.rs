@@ -1,7 +1,7 @@
 use hyperion_value::Integer;
 use pest::iterators::Pair;
 
-use crate::{ast::FromPair, expression::identifier::Identifier, parser::Rule};
+use crate::{algebra::GroupBy, ast::FromPair, expression::identifier::Identifier, parser::Rule};
 
 #[derive(Debug)]
 pub enum TimeUnit {
@@ -38,7 +38,7 @@ pub enum Window {
     ///
     /// `size`: Time interval size of window in seconds
     TumbleWindow {
-        column: Option<Identifier>,
+        column: GroupBy,
         size: Integer,
         unit: TimeUnit,
     },

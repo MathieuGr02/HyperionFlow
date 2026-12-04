@@ -25,7 +25,7 @@ pub type RuntimeTask = Task<
 impl Runnable for RuntimeTask {
     type Output = Result<(), EngineError>;
 
-    fn run(&mut self, shutdown: Arc<AtomicBool>) -> Self::Output {
+    fn run(&mut self) -> Self::Output {
         self.main_loop()?;
         Ok(())
     }

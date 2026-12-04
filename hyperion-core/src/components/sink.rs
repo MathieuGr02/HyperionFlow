@@ -77,6 +77,8 @@ where
     type Error = SinkError;
 
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
+        trace!("Starting");
+
         let mut latest = Timestamp::empty();
 
         loop {
@@ -99,9 +101,13 @@ where
             };
 
             if let Some(event) = events.last() {
-                if let Err(e) = self.checkpoint.write_checkpoint(&event.position) {
-                    error!(error = %e, "Error writing checkpoint file");
+                if let Err(e) = self.checkpoint.stage_checkpoint(&event.position) {
+                    error!(error = %e, "Error staging checkpoint file");
                 }
+            }
+
+            if let Err(e) = self.checkpoint.write_checkpoint() {
+                error!(error = %e, "Error writing checkpoint file");
             }
 
             let m = ReadMessage {

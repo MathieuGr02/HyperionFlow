@@ -1,7 +1,7 @@
 use hyperion_lang::{
-    algebra::{Aggregate, AliasExpression, Filter, Project, Scan, Print, Scanow},
+    algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     ast::LogicalExpression,
-    expression::{Expression, Identifier, NullExpOp},
+    expression::{AliasExpression, Expression, Identifier, NullExpOp},
     visitor::AlgebraMutVisitor,
 };
 

@@ -1,6 +1,6 @@
 use hyperion_lang::{
     algebra::{Filter, Print, Project, Scan, Window},
-    expression::{BinExpOp, UnExpOp},
+    expression::{BinExpOp, Escape, Identifier, UnExpOp, escape::StoreIdentifier},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
@@ -27,7 +27,7 @@ impl CypherQuery {
 
 pub struct CypherProject {
     expr: CypherExpression,
-    alias: Option<String>,
+    alias: Option<Identifier>,
 }
 
 pub enum CypherSourceType {
@@ -92,6 +92,14 @@ impl AlgebraFolder for CypherQueryCompiler {
     ) -> Result<Self::Output, Self::Error> {
         todo!()
     }
+
+    fn fold_aggregate(
+        &mut self,
+        aggregate: &hyperion_lang::algebra::Aggregate,
+        input: Self::Output,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
+    }
 }
 
 pub struct CypherExpressionCompiler;
@@ -100,7 +108,7 @@ pub enum CypherExpression {
     PlaceHolder(usize),
     Raw(String),
     Literal(Value),
-    Identifier(String),
+    Identifier(Identifier),
     Parentheses(Box<CypherExpression>),
     Unary {
         op: String,
@@ -135,7 +143,7 @@ impl CypherExpression {
                 Value::Node(_) => todo!(),
                 Value::Edge(_) => todo!(),
             },
-            CypherExpression::Identifier(identifier) => identifier.to_owned(),
+            CypherExpression::Identifier(identifier) => identifier.to_string(),
             CypherExpression::Parentheses(cypher_expression) => {
                 format!("({})", cypher_expression.build())
             }
@@ -151,15 +159,22 @@ impl ExpressionFolder for CypherExpressionCompiler {
     type Output = CypherExpression;
     type Error = CypherError;
 
-    fn fold_escape(&mut self, escape: &str) -> Result<Self::Output, Self::Error> {
-        Ok(CypherExpression::Raw(escape.to_owned()))
+    fn fold_escape(&mut self, escape: &Escape) -> Result<Self::Output, Self::Error> {
+        if escape.get_identifier().ne(&StoreIdentifier::CYPHER) {
+            return Err(CypherError::Custom(format!(
+                "Expected identifier {} got {}",
+                StoreIdentifier::CYPHER,
+                escape.get_identifier()
+            )));
+        }
+        Ok(CypherExpression::Raw(escape.to_string()))
     }
 
     fn fold_literal(&mut self, literal: &Value) -> Result<Self::Output, Self::Error> {
         Ok(CypherExpression::Literal(literal.to_owned()))
     }
 
-    fn fold_target(&mut self, target: &str) -> Result<Self::Output, Self::Error> {
+    fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         Ok(CypherExpression::Identifier(target.to_owned()))
     }
 

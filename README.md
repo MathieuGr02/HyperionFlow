@@ -11,7 +11,7 @@ HyperionFlow is a database integrated heterogeneous stream processing engine cap
 ### Query language (QL)
 
 The HyperionFlow QL provides a unified definition and algebraic layer on top of the underlying storage semantics.
-The query language is compiled down to the underlying storage system.
+The query language is compiled down to the underlying storage systems native QL.
 
 #### FROM & INTO
 

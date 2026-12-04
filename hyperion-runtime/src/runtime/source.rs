@@ -4,21 +4,25 @@ use hyperion_core::components::{component::Component, source::Source};
 
 use crate::{
     config::{
-        comm::{ControlChannelReceiver, EventChannelSender},
+        comm::{BatchChannelSender, ControlChannelReceiver, EventChannelSender},
         consumer::Consumer,
         deserializer::DeserializerType,
-        writer::Writer,
     },
     runtime::{engine::EngineError, runnable::Runnable},
 };
 
-pub type RuntimeSource =
-    Source<Consumer, Writer, DeserializerType, EventChannelSender, ControlChannelReceiver>;
+pub type RuntimeSource = Source<
+    Consumer,
+    DeserializerType,
+    BatchChannelSender,
+    EventChannelSender,
+    ControlChannelReceiver,
+>;
 
 impl Runnable for RuntimeSource {
     type Output = Result<(), EngineError>;
 
-    fn run(&mut self, shutdown: Arc<AtomicBool>) -> Self::Output {
+    fn run(&mut self) -> Self::Output {
         self.main_loop()?;
         Ok(())
     }

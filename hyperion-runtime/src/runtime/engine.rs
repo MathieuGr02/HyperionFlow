@@ -1,19 +1,22 @@
-use std::{fs, process::exit, sync::mpsc};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::exit,
+};
 
 use hyperion_core::{
-    components::{sink::SinkError, source::SourceError, task::TaskError},
+    components::{sink::SinkError, source::SourceError, store::error::StoreError, task::TaskError},
     validatable::{Validatable, ValidationError},
 };
-use hyperion_lang::ast::{ASTError, LogicalPlan};
+use hyperion_lang::{
+    ast::{ASTError, LogicalPlan},
+    expression::Identifier,
+};
 use thiserror::Error;
 use tracing::{debug, error};
 
 use crate::{
-    config::{
-        comm::{ChannelReceiver, ChannelSender},
-        engine::EngineConfig,
-        pipeline::PipelineConfig,
-    },
+    config::{comm::Channel, engine::EngineConfig, pipeline::PipelineConfig},
     runtime::{
         runtime_compiler::RuntimeCompiler,
         runtime_visitor::RuntimeVisitor,
@@ -31,8 +34,15 @@ pub struct Engine {
     manager: ThreadManager<Result<(), EngineError>>,
 }
 
+pub struct BuildContext<'build> {
+    pub checkpoint_path: &'build PathBuf,
+    pub logical_plan: &'build LogicalPlan,
+}
+
 #[derive(Debug, Error)]
 pub enum EngineError {
+    #[error("Store error: {0}")]
+    StoreError(#[from] StoreError),
     #[error("Invalid config: {0}")]
     InvalidConfig(#[from] ValidationError),
     #[error("Source error: {0}")]
@@ -76,11 +86,6 @@ impl Engine {
         }
     }
 
-    fn build_channel<T>(bound: usize) -> (ChannelSender<T>, ChannelReceiver<T>) {
-        let (sender, receiver) = mpsc::sync_channel(bound);
-        (ChannelSender { sender }, ChannelReceiver { receiver })
-    }
-
     pub fn setup_pipeline(&mut self, config: PipelineConfig) -> Result<(), EngineError> {
         debug!("Validating pipeline configuration: {}", config.name);
 
@@ -88,33 +93,40 @@ impl Engine {
 
         debug!("Building pipeline configuration: {}", config.name);
 
-        let (source_event_sender, task_event_receiver) =
-            Self::build_channel(self.config.channel_size);
+        let Channel {
+            sender: source_event_sender,
+            receiver: task_event_receiver,
+        } = Channel::new(self.config.channel_size);
 
-        let (task_control_sender, source_control_receiver) =
-            Self::build_channel(self.config.channel_size);
+        let Channel {
+            sender: task_control_sender,
+            receiver: source_control_receiver,
+        } = Channel::new(self.config.channel_size);
 
-        let (sink_control_sender, task_control_receiver) =
-            Self::build_channel(self.config.channel_size);
+        let Channel {
+            sender: sink_control_sender,
+            receiver: task_control_receiver,
+        } = Channel::new(self.config.channel_size);
 
-        let (task_event_sender, sink_event_receiver) =
-            Self::build_channel(self.config.channel_size);
+        let Channel {
+            sender: task_event_sender,
+            receiver: sink_event_receiver,
+        } = Channel::new(self.config.channel_size);
 
-        debug!("Building source configuration: {}", config.source.name);
-
-        let (source_name, source) = config.source.build(
-            &self.config.checkpoint_path,
-            source_event_sender,
-            source_control_receiver,
-        )?;
-
-        debug!("Building task configuration: {}", config.task.name);
+        let Channel {
+            sender: writer_batch_sender,
+            receiver: writer_batch_receiver,
+        } = Channel::new(self.config.channel_size);
+        let Channel {
+            sender: writer_control_sender,
+            receiver: writer_control_receiver,
+        } = Channel::new(self.config.channel_size);
 
         let mut plan = LogicalPlan::parse(&config.task.processor.query)
             .map_err(|e| EngineError::Custom(e.to_string()))?;
 
         let res = plan.accept_mut(&mut RuntimeVisitor {
-            default_time_column: String::from("_ingestion_time"),
+            default_time_column: Identifier::from("_ingestion_time"),
         });
 
         let runtime = plan.fold(&mut RuntimeCompiler)?;
@@ -124,28 +136,46 @@ impl Engine {
             exit(1);
         }
 
+        let build_context = BuildContext {
+            checkpoint_path: &self.config.checkpoint_path,
+            logical_plan: &plan,
+        };
+
+        debug!("Building source configuration: {}", config.source.name);
+
+        let (source_name, source, writer) = config.source.build(
+            &build_context,
+            writer_batch_sender,
+            writer_batch_receiver,
+            writer_control_sender,
+            writer_control_receiver,
+            source_event_sender,
+            source_control_receiver,
+        )?;
+
+        debug!("Building task configuration: {}", config.task.name);
+
         let (task_name, task) = config.task.build(
-            &self.config.checkpoint_path,
+            &build_context,
             task_control_receiver,
             task_control_sender,
             task_event_receiver,
             task_event_sender,
             runtime.trigger_type.unwrap(),
-            &plan,
         )?;
 
         debug!("Building sink configuration: {}", config.sink.name);
 
-        let (sink_name, sink) = config.sink.build(
-            &self.config.checkpoint_path,
-            sink_event_receiver,
-            sink_control_sender,
-        )?;
+        let (sink_name, sink) =
+            config
+                .sink
+                .build(&build_context, sink_event_receiver, sink_control_sender)?;
 
         debug!("Adding pipeline configurations to thread manager");
 
         self.manager.add_configs(vec![
             (source_name.clone(), source.into()),
+            (String::from("writer"), writer),
             (task_name.clone(), task.into()),
             (sink_name.clone(), sink.into()),
         ])?;
@@ -154,6 +184,7 @@ impl Engine {
 
         self.manager.start_threads(&[
             source_name.as_str(),
+            "writer",
             task_name.as_str(),
             sink_name.as_str(),
         ])?;

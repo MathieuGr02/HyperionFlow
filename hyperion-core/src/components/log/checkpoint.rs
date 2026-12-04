@@ -59,14 +59,18 @@ impl Checkpoint {
         Ok(source_event_position)
     }
 
-    /// Write new checkpoint
-    ///
-    /// Writes to the file `parent_path`/`name`.hypckpt.
-    pub fn write_checkpoint(&self, position: &Position) -> Result<(), CheckpointError> {
+    pub fn stage_checkpoint(&self, position: &Position) -> Result<(), CheckpointError> {
         let s = serde_json::to_string(position).map_err(CheckpointError::SerializationError)?;
 
         // First create a tmp file with the new event position and then rename ...hypckpt.tmp to ...hypckpt
         self.write_tmp_file(s)?;
+        Ok(())
+    }
+
+    /// Write new checkpoint
+    ///
+    /// Writes to the file `parent_path`/`name`.hypckpt.
+    pub fn write_checkpoint(&self) -> Result<(), CheckpointError> {
         self.write_file()?;
         Ok(())
     }

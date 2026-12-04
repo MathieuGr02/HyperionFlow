@@ -85,24 +85,3 @@ impl Display for ExpressionType {
         write!(f, "{s}")
     }
 }
-
-pub enum AggOp {
-    Avg,
-    Sum,
-    Max,
-    Min,
-    Count,
-}
-
-impl<'i> FromPair<'i> for AggOp {
-    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
-        match pair.as_str() {
-            "AVG" => Ok(Self::Avg),
-            "SUM" => Ok(Self::Sum),
-            "MAX" => Ok(Self::Max),
-            "MIN" => Ok(Self::Min),
-            "COUNT" => Ok(Self::Count),
-            _ => Err(ASTError::NonExistingFunction(pair.as_str().to_string())),
-        }
-    }
-}

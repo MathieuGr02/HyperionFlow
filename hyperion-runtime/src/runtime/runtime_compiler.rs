@@ -1,5 +1,5 @@
 use hyperion_lang::{
-    algebra::{Aggregate, Filter, Project, Scan, Print, Scanow},
+    algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     folder::AlgebraFolder,
 };
 

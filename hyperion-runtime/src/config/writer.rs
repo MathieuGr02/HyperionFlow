@@ -1,5 +1,8 @@
 use hyperion_core::{
-    components::store::{error::StoreError, writer::StoreWriter},
+    components::{
+        store::{error::StoreError, writer::StoreWriter},
+        writer::WriterComponent,
+    },
     message::data::DataMessage,
     validatable::{Validatable, ValidationError},
 };
@@ -12,6 +15,15 @@ use hyperion_cypher::writer::{Neo4jWriter, Neo4jWriterConfiguration};
 use hyperion_mql::writer::{MongoDBWriter, MongoDBWriterConfiguration};
 #[cfg(feature = "sql")]
 use hyperion_sql::stores::postgres::writer::{PostgreSQLWriter, PostgreSQLWriterConfiguration};
+
+use crate::{
+    config::comm::{BatchChannelReceiver, ControlChannelSender},
+    runtime::{
+        engine::{Engine, EngineError},
+        runnable::{Runnable, ToRunnable},
+        writer::RuntimeWriter,
+    },
+};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "config")]
@@ -40,33 +52,22 @@ impl Validatable for WriterConfig {
 
 pub enum Writer {
     #[cfg(feature = "sql")]
-    Postgres(PostgreSQLWriter),
+    Postgres(RuntimeWriter<PostgreSQLWriter>),
     #[cfg(feature = "mql")]
-    Mongodb(MongoDBWriter),
+    Mongodb(RuntimeWriter<MongoDBWriter>),
     #[cfg(feature = "cypher")]
-    Neo4j(Neo4jWriter),
+    Neo4j(RuntimeWriter<Neo4jWriter>),
 }
 
-impl StoreWriter for Writer {
-    fn write(&mut self, item: DataMessage) -> Result<(), StoreError> {
+impl Writer {
+    pub fn to_runnable(self) -> Box<dyn Runnable<Output = Result<(), EngineError>>> {
         match self {
             #[cfg(feature = "sql")]
-            Writer::Postgres(postgres) => postgres.write(item),
+            Writer::Postgres(writer_component) => writer_component.to_runnable(),
             #[cfg(feature = "mql")]
-            Writer::Mongodb(mongodb) => mongodb.write(item),
+            Writer::Mongodb(writer_component) => writer_component.to_runnable(),
             #[cfg(feature = "cypher")]
-            Writer::Neo4j(neo4j) => neo4j.write(item),
-        }
-    }
-
-    fn write_batch(&mut self, items: Vec<DataMessage>) -> Result<(), StoreError> {
-        match self {
-            #[cfg(feature = "sql")]
-            Writer::Postgres(postgres) => postgres.write_batch(items),
-            #[cfg(feature = "mql")]
-            Writer::Mongodb(mongodb) => mongodb.write_batch(items),
-            #[cfg(feature = "cypher")]
-            Writer::Neo4j(neo4j) => neo4j.write_batch(items),
+            Writer::Neo4j(writer_component) => writer_component.to_runnable(),
         }
     }
 }

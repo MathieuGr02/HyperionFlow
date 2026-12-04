@@ -171,7 +171,6 @@ impl AlgebraFolder for SQLQueryCompiler {
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         let mut expr_compiler = SQLExpressionCompiler;
-        dbg!(&project);
         for expr in project.expressions.iter() {
             let expr_res = expr.expression.fold(&mut expr_compiler)?;
             let project_expr = SQLAlias {
@@ -180,7 +179,6 @@ impl AlgebraFolder for SQLQueryCompiler {
             };
             input.project.push(project_expr);
         }
-        dbg!(&input);
         Ok(input)
     }
 
@@ -199,7 +197,6 @@ impl AlgebraFolder for SQLQueryCompiler {
         window: &Window,
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
-        dbg!(&window);
         let expr = match window {
             // Count window only important for the runtime
             Window::CountWindow {

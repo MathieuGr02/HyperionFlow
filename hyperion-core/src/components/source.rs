@@ -2,6 +2,7 @@ use thiserror::Error;
 use tracing::{error, info, trace, warn};
 
 use crate::{
+    batch::{Batch, BatchId},
     components::{
         component::{Component, ComponentContext, DefaultComponentContext},
         event::{consumer::EventConsumer, error::EventError},
@@ -30,37 +31,40 @@ pub enum SourceError {
 
 /// The [Source] is a generic construct acting as the entry point of data from an external event source into the engine.
 #[derive(Debug)]
-pub struct Source<C, W, D, TS, TR, Ctx: ComponentContext = DefaultComponentContext> {
+pub struct Source<C, D, WS, TS, R, Ctx: ComponentContext = DefaultComponentContext> {
     consumer: C,
     deserializer: D,
-    writer: W,
+    writer_sender: WS,
+    writer_receiver: R,
     target_sender: TS,
-    target_receiver: TR,
+    target_receiver: R,
     checkpoint: Checkpoint,
     ctx: Ctx,
 }
 
-impl<C, W, D, TS, TR> Source<C, W, D, TS, TR>
+impl<C, D, WS, TS, R> Source<C, D, WS, TS, R>
 where
     C: EventConsumer,
     D: Deserializer,
-    W: StoreWriter,
+    WS: Sender<Batch>,
     TS: Sender<Vec<EventMessage>>,
-    TR: Receiver<ControlMessage>,
+    R: Receiver<ControlMessage>,
 {
     pub fn new(
         external: C,
-        internal: W,
         deserializer: D,
-        sender: TS,
-        receiver: TR,
+        writer_sender: WS,
+        writer_receiver: R,
+        target_sender: TS,
+        target_receiver: R,
         checkpoint: Checkpoint,
     ) -> Result<Self, ()> {
         Ok(Source {
             consumer: external,
-            writer: internal,
-            target_sender: sender,
-            target_receiver: receiver,
+            writer_sender,
+            writer_receiver,
+            target_sender,
+            target_receiver,
             deserializer,
             checkpoint,
             ctx: DefaultComponentContext::default(),
@@ -68,13 +72,13 @@ where
     }
 }
 
-impl<C, W, D, TS, TR> Component for Source<C, W, D, TS, TR>
+impl<C, D, WS, TS, R> Component for Source<C, D, WS, TS, R>
 where
     C: EventConsumer,
     D: Deserializer,
-    W: StoreWriter,
+    WS: Sender<Batch>,
     TS: Sender<Vec<EventMessage>>,
-    TR: Receiver<ControlMessage>,
+    R: Receiver<ControlMessage>,
 {
     type Output = ();
     type Error = SourceError;
@@ -84,6 +88,8 @@ where
     ///
     /// Additionally, the latest written records are tracked via the [Checkpoint] such that in case of failure, the engine can restart and continue from the last processed set of records.
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
+        info!("Starting");
+
         loop {
             // Shutdown hook controlled by external system through atomic boolean
             if self.ctx.is_shutdown() {
@@ -133,36 +139,48 @@ where
                 warn!("Empty data");
             }
 
-            // Write records to internal data store
-            if let Err(e) = self.writer.write_batch(data) {
-                error!(error = %e, "Store write error");
-            }
-
-            // Commit records for external event source
-            if let Err(e) = self.consumer.commit() {
-                error!(error = %e, "Event commit error");
-            }
-
-            // Write checkpoint for latest record from external event source
+            // Prepare the checkpoint
             if let Some(last) = events.last()
-                && let Err(e) = self.checkpoint.write_checkpoint(&last.position)
+                && let Err(e) = self.checkpoint.stage_checkpoint(&last.position)
             {
                 error!(error = %e, "Error writing checkpoint file");
             }
 
-            // Send event messages to next component
-            if let Err(e) = self.target_sender.send(events) {
-                error!(error = %e, "Error while sending event message");
+            let batch = Batch {
+                batch_id: BatchId::new(1),
+                data,
+            };
+
+            trace!("Sending batch {} to writer", batch.batch_id);
+            if let Err(e) = self.writer_sender.send(batch) {
+                error!(error = %e, "Error sending batch to writer");
             }
 
-            let res = self.target_receiver.receive();
+            let res = self.writer_receiver.receive();
             match res {
-                Ok(m) => match m {
-                    ControlMessage::ACK => info!(control = ?m, "Acknowledged"),
-                    ControlMessage::NACK => error!(control = ?m, "Not acknowledged"),
-                },
+                // Write successful.
+                // Can commit the offset of the consumer and write persistent checkpoint
+                Ok(ControlMessage::ACK) => {
+                    // Commit records for external event source
+                    if let Err(e) = self.consumer.commit() {
+                        error!(error = %e, "Event commit error");
+                    }
+
+                    // Write checkpoint for latest record from external event source
+                    if let Err(e) = self.checkpoint.write_checkpoint() {
+                        error!(error = %e, "Error writing checkpoint file");
+                    }
+
+                    // Send event messages to next component
+                    if let Err(e) = self.target_sender.send(events) {
+                        error!(error = %e, "Error while sending event message");
+                    }
+                }
+                // Write not successful.
+                //
+                Ok(ControlMessage::NACK) => {}
                 Err(e) => {
-                    error!(error = %e, "Error receiving control message");
+                    error!(error = %e, "Error receiving")
                 }
             }
         }

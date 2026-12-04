@@ -1,3 +1,4 @@
+pub mod batch;
 pub mod components;
 pub mod deserializer;
 pub mod message;

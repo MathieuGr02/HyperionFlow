@@ -15,7 +15,10 @@ use crate::{
         processor::{Processor, ProcessorConfig, ProcessorConfigType},
         trigger::TriggerType,
     },
-    runtime::{engine::EngineError, task::RuntimeTask},
+    runtime::{
+        engine::{BuildContext, EngineError},
+        task::RuntimeTask,
+    },
 };
 
 #[cfg(feature = "cypher")]
@@ -42,32 +45,31 @@ impl Validatable for TaskConfig {
 impl TaskConfig {
     pub fn build(
         self,
-        checkpoint_path: &PathBuf,
+        build_context: &BuildContext<'_>,
         control_receiver: ControlChannelReceiver,
         control_sender: ControlChannelSender,
         event_receiver: EventChannelReceiver,
         event_sender: EventChannelSender,
         trigger: TriggerType,
-        plan: &LogicalPlan,
     ) -> Result<(String, RuntimeTask), EngineError> {
         let operator = match self.processor.config_type {
             #[cfg(feature = "sql")]
             ProcessorConfigType::Postgres(config) => Processor::Postgres(
-                PostgreSQLProcessor::connect(config, plan)
+                PostgreSQLProcessor::connect(config, build_context.logical_plan)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "mql")]
             ProcessorConfigType::Mongodb(config) => Processor::Mongodb(
-                MongoDBProcessor::connect(config, plan)
+                MongoDBProcessor::connect(config, build_context.logical_plan)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "cypher")]
             ProcessorConfigType::Neo4j(config) => Processor::Neo4j(
-                Neo4jProcessor::connect(config, plan)
+                Neo4jProcessor::connect(config, build_context.logical_plan)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
         };
-        let checkpoint = Checkpoint::new(checkpoint_path, self.name.clone());
+        let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
         let task = RuntimeTask::new(
             operator,
             control_receiver,

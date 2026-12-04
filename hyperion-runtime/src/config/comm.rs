@@ -1,18 +1,34 @@
-use std::sync::mpsc::SyncSender;
+use std::sync::mpsc::{self, SyncSender};
 
 use hyperion_core::{
+    batch::Batch,
     components::{
-        receiver::{Receiver, ReceiverError},
+        receiver::{self, Receiver, ReceiverError},
         sender::{Sender, SenderError},
     },
     message::{control_message::ControlMessage, event::EventMessage},
 };
 
+pub type BatchChannelSender = ChannelSender<Batch>;
 pub type EventChannelSender = ChannelSender<Vec<EventMessage>>;
 pub type ControlChannelSender = ChannelSender<ControlMessage>;
 
 pub struct ChannelSender<T> {
     pub sender: SyncSender<T>,
+}
+
+pub struct Channel<T> {
+    pub sender: ChannelSender<T>,
+    pub receiver: ChannelReceiver<T>,
+}
+
+impl<T> Channel<T> {
+    pub fn new(size: usize) -> Self {
+        let (sender, receiver) = mpsc::sync_channel(size);
+        let sender = ChannelSender { sender };
+        let receiver = ChannelReceiver { receiver };
+        Self { sender, receiver }
+    }
 }
 
 impl<T> Sender<T> for ChannelSender<T> {
@@ -23,6 +39,7 @@ impl<T> Sender<T> for ChannelSender<T> {
     }
 }
 
+pub type BatchChannelReceiver = ChannelReceiver<Batch>;
 pub type EventChannelReceiver = ChannelReceiver<Vec<EventMessage>>;
 pub type ControlChannelReceiver = ChannelReceiver<ControlMessage>;
 

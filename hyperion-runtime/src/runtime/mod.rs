@@ -6,3 +6,4 @@ pub mod sink;
 pub mod source;
 pub mod task;
 pub mod thread_manager;
+pub mod writer;

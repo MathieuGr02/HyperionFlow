@@ -14,6 +14,7 @@ use hyperion_sql::stores::postgres::reader::PostgreSQLReader;
 
 use crate::config::comm::{ControlChannelSender, EventChannelReceiver};
 use crate::config::producer::Producer;
+use crate::runtime::engine::BuildContext;
 use crate::{
     config::{
         producer::ProducerConfig,
@@ -44,7 +45,7 @@ impl Validatable for SinkConfig {
 impl SinkConfig {
     pub fn build(
         self,
-        checkpoint_path: &PathBuf,
+        build_context: &BuildContext<'_>,
         receiver: EventChannelReceiver,
         sender: ControlChannelSender,
     ) -> Result<(String, RuntimeSink), EngineError> {
@@ -74,7 +75,7 @@ impl SinkConfig {
             ),
         };
 
-        let checkpoint = Checkpoint::new(checkpoint_path, self.name.clone());
+        let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
         let sink = RuntimeSink::new(
             sender,
             receiver,

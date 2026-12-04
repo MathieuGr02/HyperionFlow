@@ -3,14 +3,23 @@ use std::path::PathBuf;
 use hyperion_core::{components::log::checkpoint::Checkpoint, validatable::Validatable};
 use serde::Deserialize;
 
+#[cfg(feature = "sql")]
+use crate::runtime::writer::RuntimeWriter;
 use crate::{
     config::{
-        comm::{ControlChannelReceiver, EventChannelSender},
+        comm::{
+            BatchChannelReceiver, BatchChannelSender, ControlChannelReceiver, ControlChannelSender,
+            EventChannelSender,
+        },
         consumer::{Consumer, ConsumerConfig},
         deserializer::DeserializerType,
         writer::{Writer, WriterConfig},
     },
-    runtime::{engine::EngineError, source::RuntimeSource},
+    runtime::{
+        engine::{BuildContext, Engine, EngineError},
+        runnable::Runnable,
+        source::RuntimeSource,
+    },
 };
 
 #[cfg(feature = "cypher")]
@@ -51,23 +60,30 @@ impl SourceConfig {
         Ok(external)
     }
 
-    fn build_writer(config: WriterConfig) -> Result<Writer, EngineError> {
+    fn build_writer(
+        config: WriterConfig,
+        receiver: BatchChannelReceiver,
+        sender: ControlChannelSender,
+    ) -> Result<Writer, EngineError> {
         let writer = match config {
             #[cfg(feature = "sql")]
-            WriterConfig::Postgres(config) => Writer::Postgres(
-                PostgreSQLWriter::connect(config)
-                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
-            ),
+            WriterConfig::Postgres(config) => {
+                let writer = PostgreSQLWriter::connect(config)
+                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
+                Writer::Postgres(RuntimeWriter::new(writer, sender, receiver))
+            }
             #[cfg(feature = "mql")]
-            WriterConfig::Mongodb(config) => Writer::Mongodb(
-                MongoDBWriter::connect(config)
-                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
-            ),
+            WriterConfig::Mongodb(config) => {
+                let writer = MongoDBWriter::connect(config)
+                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
+                Writer::Mongodb(RuntimeWriter::new(writer, sender, receiver))
+            }
             #[cfg(feature = "cypher")]
-            WriterConfig::Neo4j(config) => Writer::Neo4j(
-                Neo4jWriter::connect(config)
-                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
-            ),
+            WriterConfig::Neo4j(config) => {
+                let writer = Neo4jWriter::connect(config)
+                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
+                Writer::Neo4j(RuntimeWriter::new(writer, sender, receiver))
+            }
         };
 
         Ok(writer)
@@ -75,22 +91,36 @@ impl SourceConfig {
 
     pub fn build(
         self,
-        checkpoint_path: &PathBuf,
-        sender: EventChannelSender,
-        receiver: ControlChannelReceiver,
-    ) -> Result<(String, RuntimeSource), EngineError> {
+        build_context: &BuildContext<'_>,
+        writer_batch_sender: BatchChannelSender,
+        writer_batch_receiver: BatchChannelReceiver,
+        writer_control_sender: ControlChannelSender,
+        writer_control_receiver: ControlChannelReceiver,
+        target_sender: EventChannelSender,
+        target_receiver: ControlChannelReceiver,
+    ) -> Result<
+        (
+            String,
+            RuntimeSource,
+            Box<dyn Runnable<Output = Result<(), EngineError>>>,
+        ),
+        EngineError,
+    > {
         let external = Self::build_external(self.consumer)?;
-        let internal = Self::build_writer(self.writer)?;
-        let checkpoint = Checkpoint::new(checkpoint_path, self.name.clone());
+        let internal =
+            Self::build_writer(self.writer, writer_batch_receiver, writer_control_sender)?
+                .to_runnable();
+        let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
         let source = RuntimeSource::new(
             external,
-            internal,
             self.deserializer,
-            sender,
-            receiver,
+            writer_batch_sender,
+            writer_control_receiver,
+            target_sender,
+            target_receiver,
             checkpoint,
         )
         .map_err(|_| EngineError::ConnectionError("Error building runtime source".to_string()))?;
-        Ok((self.name, source))
+        Ok((self.name, source, internal))
     }
 }

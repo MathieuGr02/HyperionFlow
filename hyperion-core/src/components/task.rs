@@ -71,6 +71,8 @@ where
     type Error = TaskError;
 
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
+        trace!("Starting");
+
         loop {
             if self.ctx.is_shutdown() {
                 info!("Shutting down");
@@ -104,7 +106,11 @@ where
                         error!(error = %e, "Error while executing task operation");
                     }
 
-                    if let Err(e) = self.checkpoint.write_checkpoint(&event.position) {
+                    if let Err(e) = self.checkpoint.stage_checkpoint(&event.position) {
+                        error!(error = %e, "Error staging task checkpoint file");
+                    }
+
+                    if let Err(e) = self.checkpoint.write_checkpoint() {
                         error!(error = %e, "Error writing task checkpoint file");
                     }
 

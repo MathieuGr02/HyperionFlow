@@ -32,6 +32,10 @@ impl Timestamp {
         Timestamp { inner: 0 }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.inner == 0
+    }
+
     pub fn now() -> Self {
         Timestamp {
             inner: time::OffsetDateTime::now_utc().unix_timestamp(),

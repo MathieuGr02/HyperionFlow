@@ -11,14 +11,18 @@ use crate::runtime::engine::EngineError;
 ///
 /// Strictly used for the implementation of the [`AlgebraMutVisitor`] to alter the logical plan for the runtime
 pub struct RuntimeVisitor {
-    // Default time column used during windowing operations
-    pub default_time_column: Identifier,
+    // Default time column used during windowing operations.
+    // Default is the ingestion time set at the source of the pipeline
+    pub default_time_column: &'static str,
+    // Default current timestamp column name.
+    pub current_timestamp_column: &'static str,
 }
 
-impl RuntimeVisitor {
-    pub fn new(time_column: impl Into<String>) -> Self {
+impl Default for RuntimeVisitor {
+    fn default() -> Self {
         Self {
-            default_time_column: Identifier::new(time_column),
+            default_time_column: "_ingestion_time",
+            current_timestamp_column: "_processing_time",
         }
     }
 }
@@ -41,7 +45,7 @@ impl AlgebraMutVisitor for RuntimeVisitor {
             expression: LogicalExpression::from(Expression::Nullary {
                 op: NullExpOp::CurrentTimestamp,
             }),
-            alias: Some(Identifier::from("_processing_time")),
+            alias: Some(Identifier::from(self.current_timestamp_column)),
         };
         project.expressions.push(logical);
         Ok(())
@@ -56,7 +60,7 @@ impl AlgebraMutVisitor for RuntimeVisitor {
         match window {
             Window::CountWindow { column, size: _ } => {
                 if column.is_none() {
-                    column.replace(self.default_time_column.clone());
+                    column.replace(Identifier::from(self.default_time_column));
                 }
             }
             Window::TumbleWindow {
@@ -65,14 +69,14 @@ impl AlgebraMutVisitor for RuntimeVisitor {
                 unit: _,
             } => {
                 if column.is_none() {
-                    column.replace(self.default_time_column.clone());
+                    column.replace(Identifier::from(self.default_time_column));
                 }
             }
         }
         Ok(())
     }
 
-    fn visit_aggregate_mut(&mut self, aggregate: &Aggregate) -> Result<Self::Output, Self::Error> {
+    fn visit_aggregate_mut(&mut self, _aggregate: &Aggregate) -> Result<Self::Output, Self::Error> {
         Ok(())
     }
 }

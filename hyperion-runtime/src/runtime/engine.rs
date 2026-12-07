@@ -121,9 +121,7 @@ impl Engine {
         let mut plan = LogicalPlan::parse(&config.task.processor.query)
             .map_err(|e| EngineError::Custom(e.to_string()))?;
 
-        let res = plan.accept_mut(&mut RuntimeVisitor {
-            default_time_column: Identifier::from("_ingestion_time"),
-        });
+        let res = plan.accept_mut(&mut RuntimeVisitor::default());
 
         let runtime = plan.fold(&mut RuntimeCompiler)?;
 

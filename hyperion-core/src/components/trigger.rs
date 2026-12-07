@@ -1,27 +1,21 @@
 use thiserror::Error;
 
-use crate::message::{
-    event_record::EventRecord,
-    process::{MessageType, ProcessMessage},
-};
+use crate::message::{event_record::EventRecord, process::ProcessMessage};
 
 #[derive(Debug)]
-pub enum TriggerAction<T: MessageType> {
-    Fire(ProcessMessage<T>),
+pub enum TriggerAction {
+    Fire(ProcessMessage),
     Continue,
 }
 
-impl<T> TriggerAction<T>
-where
-    T: MessageType,
-{
+impl TriggerAction {
     /// True if [`TriggerAction`] is `Fire`
     pub fn fire(&self) -> bool {
         matches!(self, Self::Fire(_))
     }
 
-    /// Parse trigger action to [`ProcessMessage<T: MessageType>`]
-    pub fn to_process_message(self) -> Option<ProcessMessage<T>> {
+    /// Parse trigger action to [`ProcessMessage`]
+    pub fn to_process_message(self) -> Option<ProcessMessage> {
         match self {
             TriggerAction::Fire(m) => Some(m),
             TriggerAction::Continue => None,
@@ -34,11 +28,9 @@ pub enum TriggerError {}
 
 /// The Trigger trait.
 pub trait Trigger {
-    type ActionType: MessageType;
-
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
-    ) -> Result<TriggerAction<Self::ActionType>, TriggerError>;
+    ) -> Result<TriggerAction, TriggerError>;
     fn reset(&mut self);
 }

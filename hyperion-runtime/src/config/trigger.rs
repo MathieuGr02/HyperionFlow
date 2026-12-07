@@ -2,13 +2,15 @@ use hyperion_core::{
     components::trigger::{Trigger, TriggerAction, TriggerError},
     message::{
         event_record::EventRecord,
-        process::{ProcessMessage, TimeRange},
+        process::{
+            Operation::{self, Range},
+            ProcessMessage, TimeRange, TriggerOutputType, Window,
+        },
     },
     validatable::{Validatable, ValidationError},
 };
 use hyperion_value::Timestamp;
 use serde::Deserialize;
-use tracing::trace;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type", content = "config")]
@@ -28,15 +30,19 @@ impl Validatable for TriggerType {
 }
 
 impl Trigger for TriggerType {
-    type ActionType = TimeRange;
-
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
     ) -> Result<TriggerAction<Self::ActionType>, TriggerError> {
         match self {
-            TriggerType::CountTrigger(trigger) => trigger.on_event(event),
-            TriggerType::TumbleWindowTrigger(trigger) => trigger.on_event(event),
+            TriggerType::CountTrigger(trigger) => {
+                let range = trigger.on_event(event).map(|x| x);
+                Ok(TriggerOutputType::TimeRange(range))
+            }
+            TriggerType::TumbleWindowTrigger(trigger) => {
+                let window = trigger.on_event(event);
+                Ok(TriggerOutputType::Window(window))
+            }
         }
     }
 
@@ -49,15 +55,10 @@ impl Trigger for TriggerType {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Window {
-    pub lower: Timestamp,
-    pub upper: Timestamp,
-}
-
-#[derive(Debug, Deserialize)]
 pub struct WindowTrigger {
     pub size: i64,
-    pub window: Option<Window>,
+    pub lower: Timestamp,
+    pub upper: Timestamp,
 }
 
 impl Validatable for WindowTrigger {
@@ -75,40 +76,37 @@ impl Validatable for WindowTrigger {
 }
 
 impl Trigger for WindowTrigger {
-    type ActionType = TimeRange;
-
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
     ) -> Result<TriggerAction<Self::ActionType>, TriggerError> {
-        if self.window.is_none() {
+        if self.lower.is_empty() {
             // Bind beginning of window to lower timestamp.
             // TODO: Bind window to fixed timestamp starting point instead of first record
             let lower = event.ingestion_time.clone();
             let mut upper = lower.clone();
             upper.delay(self.size);
-            self.window = Some(Window { lower, upper })
+            self.lower = lower;
+            self.upper = upper;
         }
 
-        let window = self.window.as_ref().unwrap();
-
-        if event.ingestion_time < &window.upper {
+        if event.ingestion_time < &self.upper {
             Ok(TriggerAction::Continue)
         } else {
             let range = TimeRange {
-                lower: window.lower,
-                upper: window.upper,
+                lower: self.lower,
+                upper: self.upper,
             };
-
-            Ok(TriggerAction::Fire(ProcessMessage { data: range }))
+            Ok(TriggerAction::Fire(ProcessMessage {
+                data: range,
+                operation: Operation::Window,
+            }))
         }
     }
 
     fn reset(&mut self) {
-        if let Some(window) = self.window.as_mut() {
-            window.lower.delay(self.size);
-            window.upper.delay(self.size);
-        }
+        self.lower.delay(self.size);
+        self.upper.delay(self.size);
     }
 }
 
@@ -143,8 +141,6 @@ impl CountTrigger {
 }
 
 impl Trigger for CountTrigger {
-    type ActionType = TimeRange;
-
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
@@ -164,7 +160,10 @@ impl Trigger for CountTrigger {
             upper: *event.ingestion_time,
         };
 
-        Ok(TriggerAction::Fire(ProcessMessage { data: range }))
+        Ok(TriggerAction::Fire(ProcessMessage {
+            data: range,
+            operation: Range,
+        }))
     }
 
     fn reset(&mut self) {

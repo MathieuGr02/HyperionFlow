@@ -76,7 +76,8 @@ impl AlgebraFolder for RuntimeCompiler {
                 upper.delay(size);
                 TriggerType::TumbleWindowTrigger(WindowTrigger {
                     size: size,
-                    window: Some(trigger::Window { lower, upper }),
+                    lower,
+                    upper,
                 })
             }
         };
@@ -86,7 +87,7 @@ impl AlgebraFolder for RuntimeCompiler {
 
     fn fold_aggregate(
         &mut self,
-        aggregate: &Aggregate,
+        _aggregate: &Aggregate,
         input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         Ok(input)

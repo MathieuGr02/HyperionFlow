@@ -33,7 +33,7 @@ where
     TS: Sender<Vec<EventMessage>>,
     SR: Receiver<Vec<EventMessage>>,
     SS: Sender<ControlMessage>,
-    P: StoreProcessor<T::ActionType>,
+    P: StoreProcessor,
     T: Trigger,
 {
     pub fn new(
@@ -64,7 +64,7 @@ where
     TS: Sender<Vec<EventMessage>>,
     SR: Receiver<Vec<EventMessage>>,
     SS: Sender<ControlMessage>,
-    P: StoreProcessor<T::ActionType>,
+    P: StoreProcessor,
     T: Trigger,
 {
     type Output = ();

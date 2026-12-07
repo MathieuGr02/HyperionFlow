@@ -5,11 +5,16 @@ use hyperion_value::Timestamp;
 /// The process message.
 /// Provides the relevant information for the processing step to the underlying data store.
 #[derive(Debug)]
-pub struct ProcessMessage<T: MessageType> {
-    pub data: T,
+pub struct ProcessMessage {
+    pub data: TimeRange,
+    pub operation: Operation,
 }
 
-pub trait MessageType: Debug {}
+#[derive(Debug)]
+pub enum Operation {
+    Range,
+    Window,
+}
 
 /// The Range MessageType.
 /// Defines a time range.
@@ -28,8 +33,3 @@ impl TimeRange {
         &self.upper
     }
 }
-
-impl MessageType for TimeRange {}
-
-#[derive(Debug)]
-pub struct TumblingWindow {}

@@ -12,6 +12,10 @@ impl Identifier {
     pub fn new(s: impl Into<String>) -> Self {
         Self { inner: s.into() }
     }
+
+    pub const fn new_const(s: String) -> Self {
+        Self { inner: s }
+    }
 }
 
 impl From<&str> for Identifier {

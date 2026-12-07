@@ -1,8 +1,5 @@
-use crate::{
-    components::store::error::StoreError,
-    message::process::{MessageType, ProcessMessage},
-};
+use crate::{components::store::error::StoreError, message::process::ProcessMessage};
 
-pub trait StoreProcessor<T: MessageType> {
-    fn process(&mut self, m: ProcessMessage<T>) -> Result<(), StoreError>;
+pub trait StoreProcessor {
+    fn process(&mut self, m: ProcessMessage) -> Result<(), StoreError>;
 }

@@ -6,7 +6,7 @@
 
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
-    message::process::{ProcessMessage, Range},
+    message::process::{ProcessMessage, TimeRange},
     validatable::{Validatable, ValidationError},
 };
 use hyperion_lang::ast::LogicalPlan;
@@ -51,8 +51,8 @@ impl Neo4jProcessor {
     }
 }
 
-impl StoreProcessor<Range> for Neo4jProcessor {
-    fn process(&mut self, _: ProcessMessage<Range>) -> Result<(), StoreError> {
+impl StoreProcessor<TimeRange> for Neo4jProcessor {
+    fn process(&mut self, _: ProcessMessage<TimeRange>) -> Result<(), StoreError> {
         //self.client.execute(self.query.clone(), , param)
         todo!()
     }

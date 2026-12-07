@@ -9,7 +9,10 @@ use crate::{
         reader::Reader,
         serializer::SerializerType,
     },
-    runtime::{engine::EngineError, runnable::Runnable},
+    runtime::{
+        engine::EngineError,
+        runnable::{Runnable, ToRunnable},
+    },
 };
 
 pub type RuntimeSink =
@@ -24,9 +27,9 @@ impl Runnable for RuntimeSink {
     }
 }
 
-impl Into<Box<dyn Runnable<Output = Result<(), EngineError>>>> for RuntimeSink {
-    fn into(self) -> Box<dyn Runnable<Output = Result<(), EngineError>>> {
-        let runnable: Box<dyn Runnable<Output = Result<(), EngineError>>> = Box::new(self);
+impl ToRunnable for RuntimeSink {
+    fn to_runnable(self) -> Box<dyn Runnable<Output = Self::Output>> {
+        let runnable: Box<dyn Runnable<Output = Self::Output>> = Box::new(self);
         runnable
     }
 }

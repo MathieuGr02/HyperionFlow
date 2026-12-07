@@ -280,7 +280,7 @@ impl AlgebraFolder for SQLQueryCompiler {
         let alias = SQLAlias { expr, alias };
 
         input.project.push(alias);
-        input.group_by = aggregate.by.clone();
+        input.group_by = aggregate.group_by.columns.clone();
         Ok(input)
     }
 }

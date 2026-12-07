@@ -78,7 +78,7 @@ expr_alias = { expr ~ "AS" ~ IDENTIFIER }
 /// Example: `FILTER SQL(age > 25)`
 filter = { "FILTER" ~ expr }
 
-window = _{ "WINDOW" ~ (count_window | tumble_window) }
+window = _{ "WINDOW " ~ (count_window | tumble_window) }
 
 /// The counting window. Allows for the windowing over timed data, grouping the defined algebraic operations as a set of a specified size
 ///
@@ -95,8 +95,9 @@ tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER
 /// Example: `AGGREGATE SUM(age) AS sum BY lastname`
 aggregate = { "AGGREGATE" ~ expr_alias ~ "BY" ~ aggregate_by_clause }
 
-aggregate_by_clause = { aggregate_by_window? ~ IDENTIFIER ~ ("," ~ IDENTIFIER)* }
-aggregate_by_window = { "$WINDOW" }
+aggregate_by_clause = { (aggregate_by_window | aggregate_by_key | IDENTIFIER) ~ ("," ~ (aggregate_by_window | aggregate_by_key | IDENTIFIER))* }
+aggregate_by_window = @{ "@WINDOW" }
+aggregate_by_key = @{ "@KEY" }
 
 /**************************
 EXPRESSION DEFINITIONS

@@ -5,7 +5,7 @@ use hyperion_lang::{
 use hyperion_value::Timestamp;
 
 use crate::{
-    config::trigger::{CountTrigger, TriggerType, WindowTrigger},
+    config::trigger::{self, CountTrigger, TriggerType, WindowTrigger},
     runtime::engine::EngineError,
 };
 
@@ -76,8 +76,7 @@ impl AlgebraFolder for RuntimeCompiler {
                 upper.delay(size);
                 TriggerType::TumbleWindowTrigger(WindowTrigger {
                     size: size,
-                    lower_timestamp: upper,
-                    upper_timestamp: lower,
+                    window: Some(trigger::Window { lower, upper }),
                 })
             }
         };

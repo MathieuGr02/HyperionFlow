@@ -17,7 +17,7 @@ use crate::{
     },
     runtime::{
         engine::{BuildContext, Engine, EngineError},
-        runnable::Runnable,
+        runnable::{Runnable, ToRunnable},
         source::RuntimeSource,
     },
 };
@@ -98,18 +98,13 @@ impl SourceConfig {
         writer_control_receiver: ControlChannelReceiver,
         target_sender: EventChannelSender,
         target_receiver: ControlChannelReceiver,
-    ) -> Result<
-        (
-            String,
-            RuntimeSource,
-            Box<dyn Runnable<Output = Result<(), EngineError>>>,
-        ),
-        EngineError,
-    > {
+    ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
+    {
         let external = Self::build_external(self.consumer)?;
         let internal =
             Self::build_writer(self.writer, writer_batch_receiver, writer_control_sender)?
                 .to_runnable();
+
         let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
         let source = RuntimeSource::new(
             external,
@@ -121,6 +116,9 @@ impl SourceConfig {
             checkpoint,
         )
         .map_err(|_| EngineError::ConnectionError("Error building runtime source".to_string()))?;
-        Ok((self.name, source, internal))
+
+        let writer = (format!("{}_WRITER", self.name), internal);
+        let source = (self.name, source.to_runnable());
+        Ok(vec![source, writer])
     }
 }

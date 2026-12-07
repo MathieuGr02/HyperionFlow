@@ -15,6 +15,7 @@ use hyperion_sql::stores::postgres::reader::PostgreSQLReader;
 use crate::config::comm::{ControlChannelSender, EventChannelReceiver};
 use crate::config::producer::Producer;
 use crate::runtime::engine::BuildContext;
+use crate::runtime::runnable::{Runnable, ToRunnable};
 use crate::{
     config::{
         producer::ProducerConfig,
@@ -48,7 +49,8 @@ impl SinkConfig {
         build_context: &BuildContext<'_>,
         receiver: EventChannelReceiver,
         sender: ControlChannelSender,
-    ) -> Result<(String, RuntimeSink), EngineError> {
+    ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
+    {
         let reader = match self.reader {
             #[cfg(feature = "sql")]
             ReaderConfig::Postgres(config) => Reader::Postgres(
@@ -86,6 +88,7 @@ impl SinkConfig {
         )
         .map_err(|_| EngineError::ConnectionError("Error building runtime sink".to_string()))?;
 
-        Ok((self.name, sink))
+        let sink = (self.name, sink.to_runnable());
+        Ok(vec![sink])
     }
 }

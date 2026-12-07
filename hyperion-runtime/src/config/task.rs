@@ -17,6 +17,7 @@ use crate::{
     },
     runtime::{
         engine::{BuildContext, EngineError},
+        runnable::{Runnable, ToRunnable},
         task::RuntimeTask,
     },
 };
@@ -51,7 +52,8 @@ impl TaskConfig {
         event_receiver: EventChannelReceiver,
         event_sender: EventChannelSender,
         trigger: TriggerType,
-    ) -> Result<(String, RuntimeTask), EngineError> {
+    ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
+    {
         let operator = match self.processor.config_type {
             #[cfg(feature = "sql")]
             ProcessorConfigType::Postgres(config) => Processor::Postgres(
@@ -81,6 +83,7 @@ impl TaskConfig {
         )
         .map_err(|_| EngineError::ConnectionError("Error building runtime task".to_string()))?;
 
-        Ok((self.name, task))
+        let task = (self.name, task.to_runnable());
+        Ok(vec![task])
     }
 }

@@ -1,15 +1,16 @@
 use pest::iterators::Pair;
 
 use crate::{
+    algebra::GroupBy,
     ast::{ASTError, FromPair},
-    expression::{alias::AliasExpression, identifier::Identifier},
+    expression::alias::AliasExpression,
     parser::Rule,
 };
 
 #[derive(Debug)]
 pub struct Aggregate {
     pub expr: AliasExpression,
-    pub by: Vec<Identifier>,
+    pub group_by: GroupBy,
 }
 impl<'i> FromPair<'i> for Aggregate {
     fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
@@ -17,16 +18,13 @@ impl<'i> FromPair<'i> for Aggregate {
         let expr_clause = inner.next().unwrap();
         let by_clause = inner.next().unwrap();
 
-        let alias = AliasExpression::from_pair(expr_clause)?;
+        let group_by = GroupBy::from_pair(by_clause)?;
 
-        let mut targets = Vec::new();
-        for target in by_clause.into_inner() {
-            targets.push(Identifier::from_pair(target)?);
-        }
+        let alias = AliasExpression::from_pair(expr_clause)?;
 
         let agg = Aggregate {
             expr: alias,
-            by: targets,
+            group_by,
         };
 
         Ok(agg)

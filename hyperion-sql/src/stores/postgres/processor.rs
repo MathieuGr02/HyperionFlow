@@ -1,6 +1,6 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
-    message::process::{ProcessMessage, Range},
+    message::process::{ProcessMessage, TimeRange},
     validatable::Validatable,
 };
 use hyperion_lang::ast::LogicalPlan;
@@ -92,8 +92,8 @@ impl PostgreSQLProcessor {
     }
 }
 
-impl StoreProcessor<Range> for PostgreSQLProcessor {
-    fn process(&mut self, m: ProcessMessage<Range>) -> Result<(), StoreError> {
+impl StoreProcessor<TimeRange> for PostgreSQLProcessor {
+    fn process(&mut self, m: ProcessMessage<TimeRange>) -> Result<(), StoreError> {
         let res = self.client.pgclient.execute(
             &self.statement,
             &[m.data.lower().as_i64_ref(), m.data.upper().as_i64_ref()],

@@ -14,12 +14,12 @@ pub trait MessageType: Debug {}
 /// The Range MessageType.
 /// Defines a time range.
 #[derive(Debug)]
-pub struct Range {
+pub struct TimeRange {
     pub lower: Timestamp,
     pub upper: Timestamp,
 }
 
-impl Range {
+impl TimeRange {
     pub fn lower(&self) -> &Timestamp {
         &self.lower
     }
@@ -29,7 +29,7 @@ impl Range {
     }
 }
 
-impl MessageType for Range {}
+impl MessageType for TimeRange {}
 
 #[derive(Debug)]
 pub struct TumblingWindow {}

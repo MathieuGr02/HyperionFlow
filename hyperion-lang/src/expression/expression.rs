@@ -1,12 +1,9 @@
 use std::fmt::Display;
 
-use crate::parser::Rule;
 use hyperion_value::Value;
-use pest::iterators::Pair;
 
 use crate::{
     arena_tree::Ref,
-    ast::{ASTError, FromPair},
     expression::{BinExpOp, Escape, Identifier, NullExpOp, UnExpOp},
 };
 

@@ -8,7 +8,10 @@ use crate::{
         consumer::Consumer,
         deserializer::DeserializerType,
     },
-    runtime::{engine::EngineError, runnable::Runnable},
+    runtime::{
+        engine::EngineError,
+        runnable::{Runnable, ToRunnable},
+    },
 };
 
 pub type RuntimeSource = Source<
@@ -28,9 +31,9 @@ impl Runnable for RuntimeSource {
     }
 }
 
-impl Into<Box<dyn Runnable<Output = Result<(), EngineError>>>> for RuntimeSource {
-    fn into(self) -> Box<dyn Runnable<Output = Result<(), EngineError>>> {
-        let runnable: Box<dyn Runnable<Output = Result<(), EngineError>>> = Box::new(self);
+impl ToRunnable for RuntimeSource {
+    fn to_runnable(self) -> Box<dyn Runnable<Output = Self::Output>> {
+        let runnable: Box<dyn Runnable<Output = Self::Output>> = Box::new(self);
         runnable
     }
 }

@@ -1,6 +1,6 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
-    message::process::{ProcessMessage, Range},
+    message::process::{ProcessMessage, TimeRange},
     validatable::{Validatable, ValidationError},
 };
 
@@ -65,8 +65,8 @@ pub enum Processor {
     Neo4j(Neo4jProcessor),
 }
 
-impl StoreProcessor<Range> for Processor {
-    fn process(&mut self, m: ProcessMessage<Range>) -> Result<(), StoreError> {
+impl StoreProcessor<TimeRange> for Processor {
+    fn process(&mut self, m: ProcessMessage<TimeRange>) -> Result<(), StoreError> {
         match self {
             #[cfg(feature = "sql")]
             Processor::Postgres(postgres) => postgres.process(m),

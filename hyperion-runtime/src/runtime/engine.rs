@@ -139,7 +139,9 @@ impl Engine {
 
         debug!("Building source configuration: {}", config.source.name);
 
-        let (source_name, source, writer) = config.source.build(
+        let mut runnables = Vec::new();
+
+        let sources = config.source.build(
             &build_context,
             writer_batch_sender,
             writer_batch_receiver,
@@ -148,10 +150,11 @@ impl Engine {
             source_event_sender,
             source_control_receiver,
         )?;
+        runnables.extend(sources);
 
         debug!("Building task configuration: {}", config.task.name);
 
-        let (task_name, task) = config.task.build(
+        let tasks = config.task.build(
             &build_context,
             task_control_receiver,
             task_control_sender,
@@ -159,31 +162,26 @@ impl Engine {
             task_event_sender,
             runtime.trigger_type.unwrap(),
         )?;
+        runnables.extend(tasks);
 
         debug!("Building sink configuration: {}", config.sink.name);
 
-        let (sink_name, sink) =
-            config
-                .sink
-                .build(&build_context, sink_event_receiver, sink_control_sender)?;
+        let sinks = config
+            .sink
+            .build(&build_context, sink_event_receiver, sink_control_sender)?;
+        runnables.extend(sinks);
 
         debug!("Adding pipeline configurations to thread manager");
 
-        self.manager.add_configs(vec![
-            (source_name.clone(), source.into()),
-            (String::from("writer"), writer),
-            (task_name.clone(), task.into()),
-            (sink_name.clone(), sink.into()),
-        ])?;
+        let runnable_names: Vec<String> = runnables.iter().map(|x| x.0.clone()).collect();
+
+        self.manager.add_configs(runnables)?;
+
+        let names: Vec<&str> = runnable_names.iter().map(|s| s.as_str()).collect();
 
         debug!("Starting pipeline threads");
 
-        self.manager.start_threads(&[
-            source_name.as_str(),
-            "writer",
-            task_name.as_str(),
-            sink_name.as_str(),
-        ])?;
+        self.manager.start_threads(&names)?;
 
         Ok(())
     }

@@ -2,7 +2,7 @@ use hyperion_core::{
     components::trigger::{Trigger, TriggerAction, TriggerError},
     message::{
         event_record::EventRecord,
-        process::{ProcessMessage, Range},
+        process::{ProcessMessage, TimeRange},
     },
     validatable::{Validatable, ValidationError},
 };
@@ -28,7 +28,7 @@ impl Validatable for TriggerType {
 }
 
 impl Trigger for TriggerType {
-    type ActionType = Range;
+    type ActionType = TimeRange;
 
     fn on_event<'event>(
         &mut self,
@@ -48,12 +48,10 @@ impl Trigger for TriggerType {
     }
 }
 
-pub struct Buckets {}
-
 #[derive(Debug, Deserialize)]
 pub struct Window {
-    lower: Timestamp,
-    upper: Timestamp,
+    pub lower: Timestamp,
+    pub upper: Timestamp,
 }
 
 #[derive(Debug, Deserialize)]
@@ -77,7 +75,7 @@ impl Validatable for WindowTrigger {
 }
 
 impl Trigger for WindowTrigger {
-    type ActionType = Range;
+    type ActionType = TimeRange;
 
     fn on_event<'event>(
         &mut self,
@@ -97,7 +95,7 @@ impl Trigger for WindowTrigger {
         if event.ingestion_time < &window.upper {
             Ok(TriggerAction::Continue)
         } else {
-            let range = Range {
+            let range = TimeRange {
                 lower: window.lower,
                 upper: window.upper,
             };
@@ -145,7 +143,7 @@ impl CountTrigger {
 }
 
 impl Trigger for CountTrigger {
-    type ActionType = Range;
+    type ActionType = TimeRange;
 
     fn on_event<'event>(
         &mut self,
@@ -161,7 +159,7 @@ impl Trigger for CountTrigger {
             return Ok(TriggerAction::Continue);
         }
 
-        let range = Range {
+        let range = TimeRange {
             lower: self.lower_timestamp.unwrap(),
             upper: *event.ingestion_time,
         };

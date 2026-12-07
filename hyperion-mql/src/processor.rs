@@ -1,6 +1,6 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
-    message::process::{ProcessMessage, Range},
+    message::process::{ProcessMessage, TimeRange},
     validatable::{Validatable, ValidationError},
 };
 use hyperion_lang::ast::LogicalPlan;
@@ -61,8 +61,8 @@ impl MongoDBProcessor {
     }
 }
 
-impl StoreProcessor<Range> for MongoDBProcessor {
-    fn process(&mut self, m: ProcessMessage<Range>) -> Result<(), StoreError> {
+impl StoreProcessor<TimeRange> for MongoDBProcessor {
+    fn process(&mut self, m: ProcessMessage<TimeRange>) -> Result<(), StoreError> {
         let _from = m.data.lower();
         let _to = m.data.upper();
 

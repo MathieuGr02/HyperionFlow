@@ -1,15 +1,15 @@
-use crate::value_types::ValueType;
+use crate::value_types::SQLValueType;
 
-impl std::fmt::Display for ValueType {
+impl std::fmt::Display for SQLValueType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
-            ValueType::Null => "NULL",
-            ValueType::Bool => "BOOL",
-            ValueType::Text => "TEXT",
-            ValueType::Integer => "INTEGER",
-            ValueType::Float => "FLOAT",
-            ValueType::Bytes => "BYTEA",
-            ValueType::Timestamp => "BIGINT",
+            SQLValueType::Null => "NULL",
+            SQLValueType::Bool => "BOOL",
+            SQLValueType::Text => "TEXT",
+            SQLValueType::Integer => "INTEGER",
+            SQLValueType::Float => "FLOAT",
+            SQLValueType::Bytes => "BYTEA",
+            SQLValueType::Timestamp => "BIGINT",
         };
 
         write!(f, "{}", s)

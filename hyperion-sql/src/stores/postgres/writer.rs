@@ -18,14 +18,13 @@ use crate::{
         util::SQLError,
     },
     table::{Column, Table},
-    value_types::ValueType,
+    value_types::SQLValueType,
 };
 
 #[derive(Debug, Deserialize)]
 pub struct PostgreSQLWriterConfiguration {
     #[serde(flatten)]
     client_config: PostgreSQLConfiguration,
-    table: Table,
     #[serde(default)]
     key_name: Option<String>,
 }
@@ -50,11 +49,11 @@ impl PostgreSQLWriter {
             Some(key) => key,
             None => String::from("_key"),
         };
-        let key_column = Column::new(key_column_name, ValueType::Bytes, true, None)?;
+        let key_column = Column::new(key_column_name, SQLValueType::Bytes, true, None)?;
         table.add_column(key_column)?;
 
         let ingestion_time_column: Column =
-            Column::new("_ingestion_time", ValueType::Timestamp, false, None)?;
+            Column::new("_ingestion_time", SQLValueType::Timestamp, false, None)?;
         table.add_column(ingestion_time_column)?;
 
         Ok(())
@@ -85,15 +84,15 @@ impl PostgreSQLWriter {
     ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLWriterConfiguration {
             client_config,
-            mut table,
             key_name,
         } = config;
 
         let mut client = PostgreSQLClient::connect(client_config)?;
 
-        let column_names: Vec<String> = table.columns.iter().map(|c| c.name.clone()).collect();
+        let column_names: Vec<String> = schema.fields.iter().map(|f| f.name.clone()).collect();
         let decoder = RowDecoder::new(column_names);
 
+        let mut table = Table::derive_from_schema(schema);
         Self::extend_table(&mut table, key_name)?;
         Self::create_table(&mut client, &table)?;
         let statement = Self::prepare_insert(&mut client, &table)?;

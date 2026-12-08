@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use hyperion_core::{
     components::log::checkpoint::Checkpoint, schema::Schema, validatable::Validatable,
 };
@@ -36,7 +34,6 @@ use hyperion_sql::stores::postgres::writer::PostgreSQLWriter;
 #[derive(Debug, Deserialize)]
 pub struct SourceConfig {
     pub name: String,
-    #[serde(deserialize_with = "Schema::deserialize_schema")]
     pub schema: Schema,
     pub consumer: ConsumerConfig,
     pub writer: WriterConfig,
@@ -69,23 +66,24 @@ impl SourceConfig {
         receiver: BatchChannelReceiver,
         sender: ControlChannelSender,
         build_context: &BuildContext<'_>,
+        schema: &Schema,
     ) -> Result<Writer, EngineError> {
         let writer = match config {
             #[cfg(feature = "sql")]
             WriterConfig::Postgres(config) => {
-                let writer = PostgreSQLWriter::connect(config, &build_context.schema)
+                let writer = PostgreSQLWriter::connect(config, schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Writer::Postgres(RuntimeWriter::new(writer, sender, receiver))
             }
             #[cfg(feature = "mql")]
             WriterConfig::Mongodb(config) => {
-                let writer = MongoDBWriter::connect(config, &build_context.schema)
+                let writer = MongoDBWriter::connect(config, schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Writer::Mongodb(RuntimeWriter::new(writer, sender, receiver))
             }
             #[cfg(feature = "cypher")]
             WriterConfig::Neo4j(config) => {
-                let writer = Neo4jWriter::connect(config, &build_context.schema)
+                let writer = Neo4jWriter::connect(config, schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Writer::Neo4j(RuntimeWriter::new(writer, sender, receiver))
             }
@@ -111,6 +109,7 @@ impl SourceConfig {
             writer_batch_receiver,
             writer_control_sender,
             build_context,
+            &self.schema,
         )?
         .to_runnable();
 

@@ -1,3 +1,4 @@
+use hyperion_core::schema::Schema;
 use hyperion_core::{components::log::checkpoint::Checkpoint, validatable::Validatable};
 use serde::Deserialize;
 
@@ -26,6 +27,7 @@ use crate::{
 #[derive(Debug, Deserialize)]
 pub struct SinkConfig {
     pub name: String,
+    pub schema: Schema,
     pub producer: ProducerConfig,
     pub reader: ReaderConfig,
     pub serializer: SerializerType,
@@ -52,17 +54,17 @@ impl SinkConfig {
         let reader = match self.reader {
             #[cfg(feature = "sql")]
             ReaderConfig::Postgres(config) => Reader::Postgres(
-                PostgreSQLReader::connect(config, &build_context.schema)
+                PostgreSQLReader::connect(config, &self.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "mql")]
             ReaderConfig::Mongodb(config) => Reader::Mongodb(
-                MongoDBReader::connect(config, &build_context.schema)
+                MongoDBReader::connect(config, &self.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "cypher")]
             ReaderConfig::Neo4j(config) => Reader::Neo4j(
-                Neo4jReader::connect(config, &build_context.schema)
+                Neo4jReader::connect(config, &self.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
         };

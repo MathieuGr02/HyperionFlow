@@ -23,7 +23,6 @@ use crate::{
 pub struct PostgreSQLProcessorConfiguration {
     #[serde(flatten)]
     client_config: PostgreSQLConfiguration,
-    table: Table,
     #[serde(default)]
     _output_name: String,
 }
@@ -51,7 +50,6 @@ impl PostgreSQLProcessor {
     ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLProcessorConfiguration {
             client_config,
-            mut table,
             _output_name: _,
         } = config;
 
@@ -60,7 +58,8 @@ impl PostgreSQLProcessor {
         debug!("Compiling SQL query");
         let query = plan.fold(&mut SQLQueryCompiler)?.build(&PostgreSQL)?;
 
-        Self::extend_table(&mut table)?;
+        let mut table = Table::derive_from_schema(schema);
+        //Self::extend_table(&mut table)?;
         Self::create_table(&mut client, &table)?;
 
         trace!("Preparing SQL statement for query {query}");
@@ -77,7 +76,7 @@ impl PostgreSQLProcessor {
     fn extend_table(table: &mut Table) -> Result<(), PostgreSQLError> {
         let processing_time_column = Column::new(
             "_processing_time",
-            crate::value_types::ValueType::Timestamp,
+            crate::value_types::SQLValueType::Timestamp,
             false,
             Some(String::from("extract(epoch from now())")),
         )?;

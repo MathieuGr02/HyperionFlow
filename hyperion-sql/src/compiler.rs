@@ -4,7 +4,7 @@ use hyperion_lang::{
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
-use tracing::warn;
+use tracing::{trace, warn};
 
 use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
 
@@ -42,6 +42,8 @@ impl SQLQuery {
 
 impl SQLQuery {
     pub fn build<DB: DatabaseType>(&self, db: &DB) -> Result<String, SQLError> {
+        trace!("Building SQL query with {} type", DB::NAME);
+
         let rows: Vec<String> = self
             .project
             .iter()

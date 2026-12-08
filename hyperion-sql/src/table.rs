@@ -1,15 +1,16 @@
 use std::collections::HashSet;
 
+use hyperion_core::schema::Schema;
 use serde::Deserialize;
 use serde::Serialize;
 
 use crate::stores::postgres::util::SQLError;
-use crate::value_types::ValueType;
+use crate::value_types::SQLValueType;
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Column {
     pub name: String,
-    pub data_type: ValueType,
+    pub data_type: SQLValueType,
     pub nullable: bool,
     #[serde(default)]
     pub default: Option<String>,
@@ -20,14 +21,14 @@ impl Column {
 
     pub fn new(
         name: impl Into<String>,
-        data_type: ValueType,
+        data_type: SQLValueType,
         nullable: bool,
         default: Option<String>,
     ) -> Result<Self, SQLError> {
         let name = name.into();
 
         let column = Column {
-            name: name.into(),
+            name,
             data_type,
             nullable,
             default,
@@ -63,6 +64,27 @@ impl Table {
         table.check()?;
 
         Ok(table)
+    }
+
+    /// Derive SQL table from [`Schema`]
+    pub fn derive_from_schema(schema: &Schema) -> Table {
+        let name = schema.name.clone();
+        let columns: Vec<Column> = schema
+            .fields
+            .iter()
+            .map(|f| {
+                let v = SQLValueType::try_from(f.data_type.clone()).unwrap();
+                Column::new(
+                    f.name.clone(),
+                    v,
+                    f.nullable,
+                    f.default_value.clone().map(|x| x.to_string().unwrap()),
+                )
+                .unwrap()
+            })
+            .collect();
+
+        Self { name, columns }
     }
 
     pub fn check(&self) -> Result<(), SQLError> {

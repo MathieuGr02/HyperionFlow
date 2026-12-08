@@ -1,11 +1,11 @@
 [[pipelines]]
-name = "test"
+name = "SQL"
 
 ###################
 # source
 ###################
 [pipelines.source]
-name = "MQL_SOURCE"
+name = "SQL_SOURCE"
 
 [pipelines.source.consumer]
 type = "kafka"
@@ -27,11 +27,11 @@ user = "postgres"
 dbname = "postgres"
 password = "postgres"
 
-[pipelines.source.writer.config.table]
+[pipelines.source.schema]
 name = "raw"
-columns = [
-    { "name" = "id", "data_type" = "integer", nullable = false },
-    { "name" = "value", "data_type" = "float", nullable = false }
+fields = [
+    { "name" = "id", "data_type" = "Integer", nullable = false },
+    { "name" = "value", "data_type" = "Float", nullable = false }
 ]
 
 [pipelines.source.deserializer]
@@ -41,13 +41,13 @@ type = "json"
 # task
 ###################
 [pipelines.task]
-name = "MQL_TASK"
+name = "SQL_TASK"
 
 [pipelines.task.processor]
 query = """
     FROM SQL(raw)
     PROJECT id, EXP(value) AS value
-    WINDOW TUMBLE(col=_processing_time,size=10 SECONDS)
+    WINDOW TUMBLE(col=_ingestion_time,size=10 SECONDS)
     AGGREGATE AVG(value) AS avg_value BY @WINDOW
     INTO SQL(processed)
     """
@@ -60,22 +60,28 @@ user = "postgres"
 dbname = "postgres"
 password = "postgres"
 
-[pipelines.task.processor.config.table]
+[pipelines.task.schema]
 name = "processed"
-columns = [
-    { "name" = "id", "data_type" = "integer", nullable = false },
-    { "name" = "value", "data_type" = "float", nullable = false },
+fields = [
+    { "name" = "value", "data_type" = "Float", nullable = false },
+    { "name" = "avg_value", "data_type" = "Float", nullable = false },
+    { "name" = "_processing_time", "data_type" = "Float", nullable = false },
+    { "name" = "window_begin", "data_type" = "Float", nullable = false },
+    { "name" = "window_end", "data_type" = "Float", nullable = false },
 ]
-
-[pipelines.task.trigger]
-type = "count_trigger"
-config = { max = 10 }
 
 ###################
 # sink
 ###################
 [pipelines.sink]
-name = "MQL_SINK"
+name = "SQL_SINK"
+
+[pipelines.sink.schema]
+name = "processed"
+fields = [
+    { "name" = "id", "data_type" = "Integer", nullable = false },
+    { "name" = "avg_value", "data_type" = "Float", nullable = false },
+]
 
 [pipelines.sink.serializer]
 type = "json"

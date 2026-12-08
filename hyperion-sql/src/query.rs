@@ -1,4 +1,4 @@
-use crate::{stores::postgres::util::SQLError, table::Column, value_types::ValueType};
+use crate::{stores::postgres::util::SQLError, table::Column, value_types::SQLValueType};
 
 pub struct QueryBuilder {}
 
@@ -62,7 +62,7 @@ impl QueryBuilder {
 
         let columns: Vec<String> = columns
             .iter()
-            .filter(|c| c.data_type != ValueType::Null)
+            .filter(|c| c.data_type != SQLValueType::Null)
             .map(|c| {
                 let mut s = format!("{} {}", c.name, c.data_type);
                 if !c.nullable {

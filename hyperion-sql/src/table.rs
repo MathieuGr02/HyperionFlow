@@ -17,7 +17,7 @@ pub struct Column {
 }
 
 impl Column {
-    const RESERVERD_NAMES: &[&str] = &["_ingestion_time", "_key", "_begin_window", "_end_window"];
+    const RESERVERD_NAMES: &[&str] = &["_ingestion_time", "_key", "_begin_window", ""];
 
     pub fn new(
         name: impl Into<String>,

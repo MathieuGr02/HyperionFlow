@@ -6,7 +6,7 @@ use hyperion_core::{
 };
 use hyperion_lang::ast::{ASTError, LogicalPlan};
 use thiserror::Error;
-use tracing::{debug, error};
+use tracing::{debug, error, trace};
 
 use crate::{
     config::{comm::Channel, engine::EngineConfig, pipeline::PipelineConfig},
@@ -115,24 +115,24 @@ impl Engine {
             receiver: writer_control_receiver,
         } = Channel::new(self.config.channel_size);
 
+        trace!("Parsing task query into logical plan");
         let mut plan = LogicalPlan::parse(&config.task.processor.query)
             .map_err(|e| EngineError::Custom(e.to_string()))?;
 
+        trace!("Processing logical plan");
         let res = plan.accept_mut(&mut RuntimeVisitor::default());
-
-        let runtime = plan.fold(&mut RuntimeCompiler)?;
-
         if let Err(e) = res {
             error!(error = %e, "Unable to mutate logical plan");
             exit(1);
         }
 
+        trace!("Compiling logical plan into runtime plan");
+        let runtime = plan.fold(&mut RuntimeCompiler)?;
+
         let build_context = BuildContext {
             checkpoint_path: &self.config.checkpoint_path,
             logical_plan: &plan,
         };
-
-        dbg!(&plan);
 
         debug!("Building source configuration: {}", config.source.name);
 

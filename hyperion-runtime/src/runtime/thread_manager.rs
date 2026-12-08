@@ -7,6 +7,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 use thiserror::Error;
+use tracing::{debug, error, trace};
 
 use crate::runtime::runnable::Runnable;
 
@@ -96,12 +97,15 @@ impl<T: Send + 'static> ThreadManager<T> {
         if self.configs.contains_key(&name) {
             return Err(ThreadManagerError::NameConflict(name));
         }
+
+        trace!(name = %name, "Adding configuration");
         self.configs.insert(name.clone(), ThreadConfig { runnable });
 
         Ok(())
     }
 
     pub fn remove_config(&mut self, name: &str) {
+        trace!(name = %name, "Removing configuration");
         self.configs.remove(name);
     }
 
@@ -112,8 +116,14 @@ impl<T: Send + 'static> ThreadManager<T> {
 
         for name in names.iter() {
             let res = self.start_thread(name);
+
+            // If any thread has issues starting, roll back all threads
             if res.is_err() {
+                error!(name = %name, "Error starting thread");
+
+                debug!("Rolling back threads");
                 for name in rollback_buffer.iter() {
+                    self.stop_thread(name);
                     self.remove_config(name);
                 }
                 res?;
@@ -134,6 +144,7 @@ impl<T: Send + 'static> ThreadManager<T> {
             .remove(name)
             .ok_or(ThreadManagerError::ConfigNotFound(name.to_string()))?;
 
+        debug!(name = %name, "Starting thread");
         let shutdown = Arc::new(AtomicBool::new(false));
         let handle = Self::spawn_thread(config.runnable, name.to_string(), shutdown.clone())?;
         let running = ThreadObject { handle, shutdown };
@@ -143,6 +154,7 @@ impl<T: Send + 'static> ThreadManager<T> {
     }
 
     pub fn stop_thread(&mut self, name: &str) -> Result<(), ThreadManagerError> {
+        debug!(name = %name, "Stopping thread");
         let thread = self
             .threads
             .remove(name)

@@ -68,7 +68,7 @@ impl MQLQuery {
         let mut document = Document::new();
         for p in self.project.iter() {
             if let Some(field) = p.alias.as_ref() {
-                document.insert(field.to_string(), p.expr.build());
+                document.insert(field.clone().to_string(), p.expr.build());
             } else {
                 let s = p.expr.build();
                 let s = s.as_str().unwrap(); //.to_string();
@@ -335,7 +335,7 @@ impl ParameterisedMQLExpression {
             }
             MQLExpression::Literal(bson) => bson.to_owned(),
             MQLExpression::Identifier(identifier) => {
-                Bson::String(format!("${}", identifier.to_string()))
+                Bson::String(format!("${}", identifier.clone().to_string()))
             }
             MQLExpression::PlaceHolder(_) => todo!(),
         }
@@ -469,5 +469,12 @@ impl ExpressionFolder for MQLExpressionCompiler {
         let index = self.expr.tree.add(expr);
 
         Ok(index)
+    }
+
+    fn fold_placeholder(
+        &mut self,
+        placeholder: &hyperion_lang::expression::Placeholder,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
     }
 }

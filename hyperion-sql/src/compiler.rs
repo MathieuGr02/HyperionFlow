@@ -1,6 +1,6 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
-    expression::{BinExpOp, Escape, Identifier, UnExpOp, escape::StoreIdentifier},
+    expression::{BinExpOp, Escape, Identifier, Placeholder, UnExpOp, escape::StoreIdentifier},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
@@ -48,7 +48,7 @@ impl SQLQuery {
             .map(|p| {
                 let expr = p.expr.build(db);
                 if let Some(alias) = p.alias.as_ref() {
-                    format!("{} AS {}", expr, alias.to_string())
+                    format!("{} AS {}", expr, alias.clone().to_string())
                 } else {
                     expr
                 }
@@ -75,7 +75,7 @@ impl SQLQuery {
             let values = target
                 .columns
                 .iter()
-                .map(|t| t.to_string())
+                .map(|t| t.clone().to_string())
                 .collect::<Vec<String>>()
                 .join(", ");
             insert_clause = format!("INSERT INTO {} ({})", target.table, values);
@@ -84,7 +84,7 @@ impl SQLQuery {
         let group_by_columns = self
             .group_by
             .iter()
-            .map(|t| t.to_string())
+            .map(|t| t.clone().to_string())
             .collect::<Vec<String>>()
             .join(", ");
 
@@ -332,7 +332,7 @@ impl SQLExpression {
                 let inner = expr.build(db);
                 format!("({inner})")
             }
-            SQLExpression::Identifier(identifier) => identifier.to_string(),
+            SQLExpression::Identifier(identifier) => identifier.clone().to_string(),
             SQLExpression::Unary { op, input } => {
                 let inner = input.build(db);
                 format!("{op}({inner})")
@@ -371,6 +371,15 @@ impl ExpressionFolder for SQLExpressionCompiler {
 
     fn fold_target(&mut self, target: &Identifier) -> Result<Self::Output, Self::Error> {
         Ok(SQLExpression::Identifier(target.to_owned()))
+    }
+
+    fn fold_placeholder(&mut self, placeholder: &Placeholder) -> Result<Self::Output, Self::Error> {
+        // TODO: Definitely change this. Currently just to check if this works
+        match placeholder.as_str() {
+            "__BEGIN_WINDOW__" => Ok(SQLExpression::PlaceHolder(1)),
+            "__END_WINDOW__" => Ok(SQLExpression::PlaceHolder(2)),
+            _ => panic!(),
+        }
     }
 
     fn fold_nullary_expression(

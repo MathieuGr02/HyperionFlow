@@ -65,8 +65,8 @@ pub enum Processor {
     Neo4j(Neo4jProcessor),
 }
 
-impl StoreProcessor<TimeRange> for Processor {
-    fn process(&mut self, m: ProcessMessage<TimeRange>) -> Result<(), StoreError> {
+impl StoreProcessor for Processor {
+    fn process(&mut self, m: ProcessMessage) -> Result<(), StoreError> {
         match self {
             #[cfg(feature = "sql")]
             Processor::Postgres(postgres) => postgres.process(m),

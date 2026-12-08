@@ -143,7 +143,7 @@ impl CypherExpression {
                 Value::Node(_) => todo!(),
                 Value::Edge(_) => todo!(),
             },
-            CypherExpression::Identifier(identifier) => identifier.to_string(),
+            CypherExpression::Identifier(identifier) => identifier.clone().to_string(),
             CypherExpression::Parentheses(cypher_expression) => {
                 format!("({})", cypher_expression.build())
             }
@@ -229,5 +229,12 @@ impl ExpressionFolder for CypherExpressionCompiler {
             left: Box::new(input_left),
             right: Box::new(input_right),
         })
+    }
+
+    fn fold_placeholder(
+        &mut self,
+        placeholder: &hyperion_lang::expression::Placeholder,
+    ) -> Result<Self::Output, Self::Error> {
+        todo!()
     }
 }

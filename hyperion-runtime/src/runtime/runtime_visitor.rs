@@ -1,7 +1,7 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     ast::LogicalExpression,
-    expression::{AliasExpression, Expression, Identifier, NullExpOp},
+    expression::{AliasExpression, Expression, Identifier, NullExpOp, Placeholder},
     visitor::AlgebraMutVisitor,
 };
 
@@ -16,6 +16,10 @@ pub struct RuntimeVisitor {
     pub default_time_column: &'static str,
     // Default current timestamp column name.
     pub current_timestamp_column: &'static str,
+
+    has_time_window: bool,
+    window_begin_column: &'static str,
+    window_end_column: &'static str,
 }
 
 impl Default for RuntimeVisitor {
@@ -23,6 +27,9 @@ impl Default for RuntimeVisitor {
         Self {
             default_time_column: "_ingestion_time",
             current_timestamp_column: "_processing_time",
+            has_time_window: false,
+            window_begin_column: "window_begin",
+            window_end_column: "window_end",
         }
     }
 }
@@ -48,6 +55,27 @@ impl AlgebraMutVisitor for RuntimeVisitor {
             alias: Some(Identifier::from(self.current_timestamp_column)),
         };
         project.expressions.push(logical);
+
+        // If a time window is present in the plan, add begin and end window placeholders for the table
+        if self.has_time_window {
+            let begin = AliasExpression {
+                expression: LogicalExpression::from(Expression::Placeholder(Placeholder::from(
+                    "__BEGIN_WINDOW__",
+                ))),
+                alias: Some(Identifier::from(self.window_begin_column)),
+            };
+
+            let end = AliasExpression {
+                expression: LogicalExpression::from(Expression::Placeholder(Placeholder::from(
+                    "__END_WINDOW__",
+                ))),
+                alias: Some(Identifier::from(self.window_end_column)),
+            };
+
+            project.expressions.push(begin);
+            project.expressions.push(end);
+        }
+
         Ok(())
     }
 
@@ -71,6 +99,7 @@ impl AlgebraMutVisitor for RuntimeVisitor {
                 if column.is_none() {
                     column.replace(Identifier::from(self.default_time_column));
                 }
+                self.has_time_window = true;
             }
         }
         Ok(())

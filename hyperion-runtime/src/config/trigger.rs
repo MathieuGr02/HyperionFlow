@@ -4,7 +4,7 @@ use hyperion_core::{
         event_record::EventRecord,
         process::{
             Operation::{self, Range},
-            ProcessMessage, TimeRange, TriggerOutputType, Window,
+            ProcessMessage, TimeRange,
         },
     },
     validatable::{Validatable, ValidationError},
@@ -33,16 +33,10 @@ impl Trigger for TriggerType {
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
-    ) -> Result<TriggerAction<Self::ActionType>, TriggerError> {
+    ) -> Result<TriggerAction, TriggerError> {
         match self {
-            TriggerType::CountTrigger(trigger) => {
-                let range = trigger.on_event(event).map(|x| x);
-                Ok(TriggerOutputType::TimeRange(range))
-            }
-            TriggerType::TumbleWindowTrigger(trigger) => {
-                let window = trigger.on_event(event);
-                Ok(TriggerOutputType::Window(window))
-            }
+            TriggerType::CountTrigger(trigger) => trigger.on_event(event),
+            TriggerType::TumbleWindowTrigger(trigger) => trigger.on_event(event),
         }
     }
 
@@ -79,7 +73,7 @@ impl Trigger for WindowTrigger {
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
-    ) -> Result<TriggerAction<Self::ActionType>, TriggerError> {
+    ) -> Result<TriggerAction, TriggerError> {
         if self.lower.is_empty() {
             // Bind beginning of window to lower timestamp.
             // TODO: Bind window to fixed timestamp starting point instead of first record
@@ -144,7 +138,7 @@ impl Trigger for CountTrigger {
     fn on_event<'event>(
         &mut self,
         event: EventRecord<'event>,
-    ) -> Result<TriggerAction<Self::ActionType>, TriggerError> {
+    ) -> Result<TriggerAction, TriggerError> {
         if self.lower_timestamp.is_none() {
             self.lower_timestamp = Some(*event.ingestion_time);
         }

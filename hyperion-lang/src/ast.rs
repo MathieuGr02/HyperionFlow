@@ -9,7 +9,7 @@ use crate::algebra::scan::{CypherScan, MQLScan, SQLScan};
 use crate::algebra::window::TimeUnit;
 use crate::algebra::{Aggregate, Print, Scan, Window};
 use crate::arena_tree::{ArenaTree, Ref};
-use crate::expression::{Escape, Identifier, UnExpOp};
+use crate::expression::{Escape, Identifier, Placeholder, UnExpOp};
 use crate::folder::{AlgebraFolder, ExpressionFolder};
 use crate::visitor::{AlgebraMutVisitor, AlgebraVisitor};
 use crate::{
@@ -101,6 +101,10 @@ impl LogicalExpression {
                     expr: inner_expr,
                 };
                 self.tree.add(unary)
+            }
+            Rule::PLACEHOLDER => {
+                let placeholder = Expression::Placeholder(Placeholder::from_pair(expr)?);
+                self.tree.add(placeholder)
             }
             Rule::IDENTIFIER => {
                 let target = Expression::Identifier(Identifier::from_pair(expr)?);
@@ -331,6 +335,7 @@ impl LogicalExpression {
                 Expression::Literal(literal) => folder.fold_literal(literal),
                 Expression::Escape(escape) => folder.fold_escape(escape),
                 Expression::Identifier(target) => folder.fold_target(target),
+                Expression::Placeholder(placeholder) => folder.fold_placeholder(placeholder),
                 Expression::Nullary { op } => folder.fold_nullary_expression(op),
                 Expression::UnaryExpression { op, expr: value } => {
                     let inner = self.fold_expression(*value, folder)?;

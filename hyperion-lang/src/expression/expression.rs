@@ -4,7 +4,7 @@ use hyperion_value::Value;
 
 use crate::{
     arena_tree::Ref,
-    expression::{BinExpOp, Escape, Identifier, NullExpOp, UnExpOp},
+    expression::{BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp},
 };
 
 #[derive(Debug)]
@@ -19,6 +19,8 @@ pub enum Expression {
     /// Identifier expression
     /// Defines a identifier, i.e., a column or table etc.
     Identifier(Identifier),
+    /// Placeholder expression
+    Placeholder(Placeholder),
 
     /// Nulary expression
     Nullary { op: NullExpOp },
@@ -47,6 +49,7 @@ impl Expression {
             Expression::Escape(_) => ExpressionType::Escape,
             Expression::Literal(_) => ExpressionType::Literal,
             Expression::Identifier(_) => ExpressionType::Target,
+            Expression::Placeholder(_) => ExpressionType::Placeholder,
             Expression::Nullary { op: _ } => ExpressionType::NullaryExpression,
             Expression::UnaryExpression { op: _, expr: _ } => ExpressionType::UnaryExpression,
             Expression::BinaryExpression {
@@ -63,6 +66,7 @@ pub enum ExpressionType {
     Escape,
     Literal,
     Target,
+    Placeholder,
     NullaryExpression,
     UnaryExpression,
     BinaryExpression,
@@ -74,6 +78,7 @@ impl Display for ExpressionType {
             ExpressionType::Escape => "ESCAPE",
             ExpressionType::Literal => "LITERAL",
             ExpressionType::Target => "TARGET",
+            ExpressionType::Placeholder => "PLACEHOLDER",
             ExpressionType::NullaryExpression => "NULLARY",
             ExpressionType::UnaryExpression => "UNARY",
             ExpressionType::BinaryExpression => "BINARY",

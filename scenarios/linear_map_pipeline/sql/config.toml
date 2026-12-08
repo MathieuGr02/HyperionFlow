@@ -48,7 +48,7 @@ query = """
     FROM SQL(raw)
     PROJECT id, EXP(value) AS value
     WINDOW TUMBLE(col=_processing_time,size=10 SECONDS)
-    AGGREGATE AVG(value) BY WINDOW
+    AGGREGATE AVG(value) AS avg_value BY @WINDOW
     INTO SQL(processed)
     """
 

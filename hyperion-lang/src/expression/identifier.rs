@@ -13,8 +13,12 @@ impl Identifier {
         Self { inner: s.into() }
     }
 
-    pub const fn new_const(s: String) -> Self {
-        Self { inner: s }
+    pub fn as_str(&self) -> &str {
+        self.inner.as_str()
+    }
+
+    pub fn to_string(self) -> String {
+        self.inner
     }
 }
 
@@ -29,12 +33,6 @@ impl From<&str> for Identifier {
 impl From<String> for Identifier {
     fn from(value: String) -> Self {
         Self { inner: value }
-    }
-}
-
-impl ToString for Identifier {
-    fn to_string(&self) -> String {
-        self.inner.clone()
     }
 }
 

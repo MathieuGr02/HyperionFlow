@@ -61,8 +61,8 @@ impl MongoDBProcessor {
     }
 }
 
-impl StoreProcessor<TimeRange> for MongoDBProcessor {
-    fn process(&mut self, m: ProcessMessage<TimeRange>) -> Result<(), StoreError> {
+impl StoreProcessor for MongoDBProcessor {
+    fn process(&mut self, m: ProcessMessage) -> Result<(), StoreError> {
         let _from = m.data.lower();
         let _to = m.data.upper();
 

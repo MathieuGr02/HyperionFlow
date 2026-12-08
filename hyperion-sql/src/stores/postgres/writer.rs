@@ -1,6 +1,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, writer::StoreWriter},
     message::data::DataMessage,
+    schema::Schema,
     validatable::Validatable,
 };
 use hyperion_value::Bytes;
@@ -78,7 +79,10 @@ impl PostgreSQLWriter {
         client.prepare_statement(&insert_query)
     }
 
-    pub fn connect(config: PostgreSQLWriterConfiguration) -> Result<Self, PostgreSQLError> {
+    pub fn connect(
+        config: PostgreSQLWriterConfiguration,
+        schema: &Schema,
+    ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLWriterConfiguration {
             client_config,
             mut table,

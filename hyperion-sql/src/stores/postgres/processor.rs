@@ -1,6 +1,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
     message::process::{Operation, ProcessMessage, TimeRange},
+    schema::Schema,
     validatable::Validatable,
 };
 use hyperion_lang::ast::LogicalPlan;
@@ -46,6 +47,7 @@ impl PostgreSQLProcessor {
     pub fn connect(
         config: PostgreSQLProcessorConfiguration,
         plan: &LogicalPlan,
+        schema: &Schema,
     ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLProcessorConfiguration {
             client_config,

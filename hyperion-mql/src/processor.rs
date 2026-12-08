@@ -1,6 +1,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
     message::process::{ProcessMessage, TimeRange},
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
 use hyperion_lang::ast::LogicalPlan;
@@ -39,6 +40,7 @@ impl MongoDBProcessor {
     pub fn connect(
         config: MongoDBProcessorConfiguration,
         plan: &LogicalPlan,
+        schema: &Schema,
     ) -> Result<Self, MongoDBError> {
         let MongoDBProcessorConfiguration {
             client_config,

@@ -1,6 +1,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, reader::StoreReader},
     message::{data::DataMessage, read::ReadMessage},
+    schema::Schema,
     validatable::Validatable,
 };
 use hyperion_value::{Timestamp, Value};
@@ -32,7 +33,10 @@ pub struct MongoDBReader {
 }
 
 impl MongoDBReader {
-    pub fn connect(config: MongoDBReaderConfiguration) -> Result<Self, MongoDBError> {
+    pub fn connect(
+        config: MongoDBReaderConfiguration,
+        schema: &Schema,
+    ) -> Result<Self, MongoDBError> {
         let MongoDBReaderConfiguration {
             client_config,
             database,

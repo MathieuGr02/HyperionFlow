@@ -9,7 +9,7 @@ use crate::{Bytes, Float, Integer, Map, Timestamp};
 
 use crate::{Edge, Node};
 
-#[derive(Debug)]
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Hash)]
 pub enum ValueType {
     Null,
     Boolean,

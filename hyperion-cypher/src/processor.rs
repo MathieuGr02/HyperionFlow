@@ -7,6 +7,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
     message::process::ProcessMessage,
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
 use hyperion_lang::ast::LogicalPlan;
@@ -40,6 +41,7 @@ impl Neo4jProcessor {
     pub fn connect(
         config: Neo4jProcessorConfiguration,
         plan: &LogicalPlan,
+        schema: &Schema,
     ) -> Result<Self, Neo4jError> {
         let Neo4jProcessorConfiguration { client_config } = config;
 

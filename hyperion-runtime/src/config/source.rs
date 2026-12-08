@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use hyperion_core::{components::log::checkpoint::Checkpoint, validatable::Validatable};
+use hyperion_core::{
+    components::log::checkpoint::Checkpoint, schema::Schema, validatable::Validatable,
+};
 use serde::Deserialize;
 
 #[cfg(feature = "sql")]
@@ -16,7 +18,7 @@ use crate::{
         writer::{Writer, WriterConfig},
     },
     runtime::{
-        engine::{BuildContext, Engine, EngineError},
+        engine::{BuildContext, EngineError},
         runnable::{Runnable, ToRunnable},
         source::RuntimeSource,
     },
@@ -34,6 +36,8 @@ use hyperion_sql::stores::postgres::writer::PostgreSQLWriter;
 #[derive(Debug, Deserialize)]
 pub struct SourceConfig {
     pub name: String,
+    #[serde(deserialize_with = "Schema::deserialize_schema")]
+    pub schema: Schema,
     pub consumer: ConsumerConfig,
     pub writer: WriterConfig,
     pub deserializer: DeserializerType,
@@ -64,23 +68,24 @@ impl SourceConfig {
         config: WriterConfig,
         receiver: BatchChannelReceiver,
         sender: ControlChannelSender,
+        build_context: &BuildContext<'_>,
     ) -> Result<Writer, EngineError> {
         let writer = match config {
             #[cfg(feature = "sql")]
             WriterConfig::Postgres(config) => {
-                let writer = PostgreSQLWriter::connect(config)
+                let writer = PostgreSQLWriter::connect(config, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Writer::Postgres(RuntimeWriter::new(writer, sender, receiver))
             }
             #[cfg(feature = "mql")]
             WriterConfig::Mongodb(config) => {
-                let writer = MongoDBWriter::connect(config)
+                let writer = MongoDBWriter::connect(config, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Writer::Mongodb(RuntimeWriter::new(writer, sender, receiver))
             }
             #[cfg(feature = "cypher")]
             WriterConfig::Neo4j(config) => {
-                let writer = Neo4jWriter::connect(config)
+                let writer = Neo4jWriter::connect(config, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
                 Writer::Neo4j(RuntimeWriter::new(writer, sender, receiver))
             }
@@ -101,9 +106,13 @@ impl SourceConfig {
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let external = Self::build_external(self.consumer)?;
-        let internal =
-            Self::build_writer(self.writer, writer_batch_receiver, writer_control_sender)?
-                .to_runnable();
+        let internal = Self::build_writer(
+            self.writer,
+            writer_batch_receiver,
+            writer_control_sender,
+            build_context,
+        )?
+        .to_runnable();
 
         let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
         let source = RuntimeSource::new(

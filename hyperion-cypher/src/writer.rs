@@ -9,6 +9,7 @@ use crate::{
 use hyperion_core::{
     components::store::{error::StoreError, writer::StoreWriter},
     message::data::DataMessage,
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
 use hyperion_value::{Edge, Node, Value};
@@ -34,7 +35,7 @@ pub struct Neo4jWriter {
 }
 
 impl Neo4jWriter {
-    pub fn connect(config: Neo4jWriterConfiguration) -> Result<Self, Neo4jError> {
+    pub fn connect(config: Neo4jWriterConfiguration, schema: &Schema) -> Result<Self, Neo4jError> {
         let Neo4jWriterConfiguration { client_config } = config;
 
         let client = Neo4jClient::connect(client_config)?;

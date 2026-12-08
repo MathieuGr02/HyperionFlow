@@ -2,12 +2,10 @@ use std::{fs, path::PathBuf, process::exit};
 
 use hyperion_core::{
     components::{sink::SinkError, source::SourceError, store::error::StoreError, task::TaskError},
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
-use hyperion_lang::{
-    ast::{ASTError, LogicalPlan},
-    expression::Identifier,
-};
+use hyperion_lang::ast::{ASTError, LogicalPlan};
 use thiserror::Error;
 use tracing::{debug, error};
 
@@ -33,6 +31,7 @@ pub struct Engine {
 pub struct BuildContext<'build> {
     pub checkpoint_path: &'build PathBuf,
     pub logical_plan: &'build LogicalPlan,
+    pub schema: Schema,
 }
 
 #[derive(Debug, Error)]
@@ -133,6 +132,7 @@ impl Engine {
         let build_context = BuildContext {
             checkpoint_path: &self.config.checkpoint_path,
             logical_plan: &plan,
+            schema: config.source.schema.clone(),
         };
 
         debug!("Building source configuration: {}", config.source.name);

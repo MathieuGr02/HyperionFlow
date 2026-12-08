@@ -1,6 +1,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, reader::StoreReader},
     message::{data::DataMessage, read::ReadMessage},
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
 use neo4rs::Query;
@@ -29,7 +30,7 @@ pub struct Neo4jReader {
 }
 
 impl Neo4jReader {
-    pub fn connect(config: Neo4jReaderConfiguration) -> Result<Self, Neo4jError> {
+    pub fn connect(config: Neo4jReaderConfiguration, schema: &Schema) -> Result<Self, Neo4jError> {
         let Neo4jReaderConfiguration {
             client_config,
             query,

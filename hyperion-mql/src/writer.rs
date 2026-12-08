@@ -1,6 +1,7 @@
 use hyperion_core::{
     components::store::{error::StoreError, writer::StoreWriter},
     message::data::DataMessage,
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
 use hyperion_value::Value;
@@ -32,7 +33,10 @@ pub struct MongoDBWriter {
 }
 
 impl MongoDBWriter {
-    pub fn connect(config: MongoDBWriterConfiguration) -> Result<Self, MongoDBError> {
+    pub fn connect(
+        config: MongoDBWriterConfiguration,
+        schema: &Schema,
+    ) -> Result<Self, MongoDBError> {
         let MongoDBWriterConfiguration {
             client_config,
             database,

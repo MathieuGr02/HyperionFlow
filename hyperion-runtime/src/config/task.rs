@@ -57,17 +57,25 @@ impl TaskConfig {
         let operator = match self.processor.config_type {
             #[cfg(feature = "sql")]
             ProcessorConfigType::Postgres(config) => Processor::Postgres(
-                PostgreSQLProcessor::connect(config, build_context.logical_plan)
-                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
+                PostgreSQLProcessor::connect(
+                    config,
+                    build_context.logical_plan,
+                    &build_context.schema,
+                )
+                .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "mql")]
             ProcessorConfigType::Mongodb(config) => Processor::Mongodb(
-                MongoDBProcessor::connect(config, build_context.logical_plan)
-                    .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
+                MongoDBProcessor::connect(
+                    config,
+                    build_context.logical_plan,
+                    &build_context.schema,
+                )
+                .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "cypher")]
             ProcessorConfigType::Neo4j(config) => Processor::Neo4j(
-                Neo4jProcessor::connect(config, build_context.logical_plan)
+                Neo4jProcessor::connect(config, build_context.logical_plan, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
         };

@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use hyperion_core::{components::log::checkpoint::Checkpoint, validatable::Validatable};
 use serde::Deserialize;
 
@@ -54,17 +52,17 @@ impl SinkConfig {
         let reader = match self.reader {
             #[cfg(feature = "sql")]
             ReaderConfig::Postgres(config) => Reader::Postgres(
-                PostgreSQLReader::connect(config)
+                PostgreSQLReader::connect(config, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "mql")]
             ReaderConfig::Mongodb(config) => Reader::Mongodb(
-                MongoDBReader::connect(config)
+                MongoDBReader::connect(config, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
             #[cfg(feature = "cypher")]
             ReaderConfig::Neo4j(config) => Reader::Neo4j(
-                Neo4jReader::connect(config)
+                Neo4jReader::connect(config, &build_context.schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?,
             ),
         };

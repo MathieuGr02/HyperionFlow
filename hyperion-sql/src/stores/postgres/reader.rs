@@ -3,6 +3,7 @@ use std::panic;
 use hyperion_core::{
     components::store::{error::StoreError, reader::StoreReader},
     message::{data::DataMessage, read::ReadMessage},
+    schema::Schema,
     validatable::{Validatable, ValidationError},
 };
 use hyperion_value::{Map, Timestamp, Value};
@@ -39,7 +40,10 @@ pub struct PostgreSQLReader {
 }
 
 impl PostgreSQLReader {
-    pub fn connect(config: PostgreSQLReaderConfiguration) -> Result<Self, PostgreSQLError> {
+    pub fn connect(
+        config: PostgreSQLReaderConfiguration,
+        schema: &Schema,
+    ) -> Result<Self, PostgreSQLError> {
         let PostgreSQLReaderConfiguration {
             client_config,
             query,

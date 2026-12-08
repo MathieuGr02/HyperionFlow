@@ -952,6 +952,7 @@ version = "0.1.0"
 dependencies = [
  "hyperion-lang",
  "hyperion-value",
+ "indexmap",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

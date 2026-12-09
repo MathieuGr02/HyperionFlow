@@ -1,10 +1,6 @@
 use pest::iterators::Pair;
 
-use crate::{
-    ast::{ASTError, FromPair},
-    expression::alias::AliasExpression,
-    parser::Rule,
-};
+use crate::{ast::FromPair, error::ASTError, expression::alias::AliasExpression, parser::Rule};
 
 #[derive(Debug)]
 pub struct Project {

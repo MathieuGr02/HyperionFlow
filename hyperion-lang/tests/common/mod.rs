@@ -1,6 +1,6 @@
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
-    ast::ASTError,
+    error::ASTError,
     parser::{LangParser, Rule},
     visitor::AlgebraVisitor,
 };

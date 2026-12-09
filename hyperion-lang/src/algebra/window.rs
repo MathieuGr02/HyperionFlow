@@ -1,7 +1,7 @@
 use hyperion_value::Integer;
 use pest::iterators::Pair;
 
-use crate::{ast::FromPair, expression::identifier::Identifier, parser::Rule};
+use crate::{ast::FromPair, error::ASTError, expression::identifier::Identifier, parser::Rule};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum TimeUnit {
@@ -11,12 +11,12 @@ pub enum TimeUnit {
 }
 
 impl<'i> FromPair<'i> for TimeUnit {
-    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, crate::ast::ASTError> {
+    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
         match pair.as_str() {
             "SECONDS" => Ok(TimeUnit::Seconds),
             "MINUTES" => Ok(TimeUnit::Minutes),
             "HOURS" => Ok(TimeUnit::Hours),
-            _ => Err(crate::ast::ASTError::UnexpectedRuleValue {
+            _ => Err(ASTError::UnexpectedRuleValue {
                 rule: Rule::TIME_UNIT,
                 value: pair.as_str().to_string(),
             }),

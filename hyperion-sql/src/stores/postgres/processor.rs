@@ -4,7 +4,7 @@ use hyperion_core::{
     schema::Schema,
     validatable::Validatable,
 };
-use hyperion_lang::ast::LogicalPlan;
+use hyperion_lang::algebra_ast::LogicalPlan;
 use postgres::Statement;
 use serde::Deserialize;
 use tracing::{debug, trace};

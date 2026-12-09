@@ -1,6 +1,6 @@
 use crate::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
-    ast::ASTError,
+    error::ASTError,
 };
 
 pub trait AlgebraVisitor {

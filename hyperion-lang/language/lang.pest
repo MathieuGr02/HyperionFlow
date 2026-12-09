@@ -37,6 +37,12 @@ NUMBER = { INTEGER | FLOAT }
 // Helper to allow all value types
 VALUE = _{ INTEGER | FLOAT | BOOL | TEXT }
 
+KEYWORDS = @{ WINDOW_KEYWORD | KEY_KEYWORD | PROCESSING_TIME_KEYWORD | INGESTION_TIME_KEYWORD }
+WINDOW_KEYWORD = @{ "__WINDOW__" }
+KEY_KEYWORD = @{ "__KEY__" }
+PROCESSING_TIME_KEYWORD = @{ "__PROCESSING_TIME__" }
+INGESTION_TIME_KEYWORD = @{ "__INGESTION_TIME__" }
+
 /**************************
 ALGEBRAIC DEFINITIONS
 **************************/
@@ -49,10 +55,13 @@ query = { SOI ~ algebra ~ EOI }
 algebra = {
     from
     ~
-    (project | filter | window | aggregate)*
+    ("|>" ~ (algebra_operator | composit_algebra_operator ))*
     ~
     into
 }
+
+composit_algebra_operator = { "{" ~ (algebra_operator)+ ~ "}" }
+algebra_operator = _{ project | filter | window | aggregate }
 
 // Algebra operations
 
@@ -97,9 +106,7 @@ tumble_window = { "TUMBLE(" ~ ("col=" ~ IDENTIFIER )? ~ "," ~ ("size=" ~ INTEGER
 /// Example: `AGGREGATE SUM(age) AS sum BY lastname`
 aggregate = { "AGGREGATE" ~ expr_alias ~ "BY" ~ aggregate_by_clause }
 
-aggregate_by_clause = { (aggregate_by_window | aggregate_by_key | IDENTIFIER) ~ ("," ~ (aggregate_by_window | aggregate_by_key | IDENTIFIER))* }
-aggregate_by_window = @{ "@WINDOW" }
-aggregate_by_key = @{ "@KEY" }
+aggregate_by_clause = { (WINDOW_KEYWORD | KEY_KEYWORD | IDENTIFIER) ~ ("," ~ (WINDOW_KEYWORD | KEY_KEYWORD | IDENTIFIER))* }
 
 /**************************
 EXPRESSION DEFINITIONS

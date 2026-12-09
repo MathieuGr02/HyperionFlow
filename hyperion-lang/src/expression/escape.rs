@@ -2,7 +2,8 @@ use std::fmt::Display;
 
 use pest::iterators::Pair;
 
-use crate::ast::{ASTError, FromPair};
+use crate::ast::FromPair;
+use crate::error::ASTError;
 use crate::parser::Rule;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -37,6 +38,7 @@ impl<'i> FromPair<'i> for StoreIdentifier {
                     Rule::CYPHER_IDENTIFIER,
                 ],
                 found: pair.as_rule(),
+                input: pair.as_str().to_string(),
             }),
         }
     }

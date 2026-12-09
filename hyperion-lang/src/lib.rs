@@ -1,7 +1,11 @@
 pub mod algebra;
+pub mod algebra_ast;
 pub mod arena_tree;
 pub mod ast;
+pub mod error;
 pub mod expression;
+pub mod expression_ast;
 pub mod folder;
 pub mod parser;
+pub mod pipeline;
 pub mod visitor;

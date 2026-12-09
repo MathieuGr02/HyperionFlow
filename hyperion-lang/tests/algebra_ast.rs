@@ -3,9 +3,11 @@ mod common;
 #[cfg(test)]
 mod ast_parse {
     use crate::common::TestVisitor;
+    use hyperion_lang::algebra_ast::LogicalPlan;
+    use hyperion_lang::error::ASTError;
+    use hyperion_lang::pipeline::LogicalPipeline;
     use hyperion_lang::{
-        algebra::{Aggregate, Scan, Window, window::TimeUnit},
-        ast::{ASTError, LogicalPlan},
+        algebra::{Aggregate, Window, window::TimeUnit},
         expression::Identifier,
     };
     use hyperion_value::Integer;
@@ -17,7 +19,11 @@ mod ast_parse {
     #[case("WINDOW COUNT(size=10)", Integer::from(10))]
     #[case("WINDOW COUNT(size=1)", Integer::from(1))]
     fn count_window(#[case] window: &str, #[case] window_size: Integer) -> Result<(), ASTError> {
-        let s = format!("FROM SQL(users) {window} INTO SQL(people)");
+        let s = format!(
+            "FROM SQL(users)
+            |> {window}
+            |> INTO SQL(people)"
+        );
         let ast = LogicalPlan::parse(s.as_str())?;
 
         let check = move |window: &Window| match window {
@@ -62,7 +68,11 @@ mod ast_parse {
         #[case] window_size: Integer,
         #[case] time_unit: TimeUnit,
     ) -> Result<(), ASTError> {
-        let s = format!("FROM SQL(users) {window} INTO SQL(people)");
+        let s = format!(
+            "FROM SQL(users)
+            |> {window}
+            |> INTO SQL(people)"
+        );
         let ast = LogicalPlan::parse(s.as_str())?;
 
         let check = move |window: &Window| match window {
@@ -98,19 +108,19 @@ mod ast_parse {
         vec!["lastname".into()], false, false
     )]
     #[case(
-        "AGGREGATE AVG(age) AS avg_age BY @WINDOW",
+        "AGGREGATE AVG(age) AS avg_age BY __WINDOW__",
         vec![], true, false
     )]
     #[case(
-        "AGGREGATE AVG(age) AS avg_age BY @KEY",
+        "AGGREGATE AVG(age) AS avg_age BY __KEY__",
         vec![], false, true
     )]
     #[case(
-        "AGGREGATE AVG(age) AS avg_age BY @WINDOW, @KEY",
+        "AGGREGATE AVG(age) AS avg_age BY __WINDOW__, __KEY__",
         vec![], true, true
     )]
     #[case(
-        "AGGREGATE AVG(age) AS avg_age BY @WINDOW, @KEY, lastname",
+        "AGGREGATE AVG(age) AS avg_age BY __WINDOW__, __KEY__, lastname",
         vec!["lastname".into()], true, true
     )]
     fn group_by(
@@ -119,7 +129,11 @@ mod ast_parse {
         #[case] window: bool,
         #[case] key: bool,
     ) {
-        let s = format!("FROM SQL(users) {aggregate} INTO SQL(people)");
+        let s = format!(
+            "FROM SQL(users)
+            |> {aggregate}
+            |> INTO SQL(people)"
+        );
         let ast = LogicalPlan::parse(s.as_str());
 
         if let Err(e) = ast {
@@ -144,8 +158,27 @@ mod ast_parse {
             check_print: None,
             check_scan: None,
         };
-
         ast.accept(&mut visitor);
+    }
+
+    #[test]
+    fn composit() {
+        let s = format!(
+            "FROM SQL(users)
+            |>
+            {{
+                PROJECT age
+                FILTER SQL(age > 25)
+            }}
+            |> INTO SQL(people)"
+        );
+        let ast = LogicalPipeline::parse(s.as_str());
+
+        if let Err(e) = ast {
+            panic!("{}", e);
+        }
+
+        let ast = ast.unwrap();
     }
 
     /*

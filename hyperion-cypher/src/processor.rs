@@ -10,7 +10,7 @@ use hyperion_core::{
     schema::Schema,
     validatable::{Validatable, ValidationError},
 };
-use hyperion_lang::ast::LogicalPlan;
+use hyperion_lang::algebra_ast::LogicalPlan;
 use neo4rs::Query;
 use serde::Deserialize;
 

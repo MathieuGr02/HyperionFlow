@@ -1,5 +1,5 @@
 use ::bytes::Bytes;
-use hyperion_lang::ast::ASTError;
+use hyperion_lang::error::ASTError;
 use hyperion_value::Value;
 use neo4rs::{
     BoltBoolean, BoltBytes, BoltFloat, BoltInteger, BoltMap, BoltNull, BoltString, BoltType,

@@ -114,7 +114,22 @@ impl PostgreSQLProcessor {
     }
 
     pub fn process_window_query(&mut self, data: TimeRange) -> Result<(), StoreError> {
-        todo!()
+        let res = self.client.pgclient.execute(
+            &self.statement,
+            &[data.lower().as_i64_ref(), data.upper().as_i64_ref()],
+        );
+
+        if let Err(e) = res {
+            if let Some(e) = e.as_db_error() {
+                return Err(PostgreSQLError::from(e).into());
+            }
+
+            return Err(PostgreSQLError::ExecuteError(e.to_string()).into());
+        } else if let Ok(n) = res {
+            trace!("Altered {n} rows")
+        }
+
+        Ok(())
     }
 }
 

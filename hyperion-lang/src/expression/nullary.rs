@@ -4,7 +4,7 @@ use crate::ast::FromPair;
 use crate::error::ASTError;
 use crate::parser::Rule;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum NullExpOp {
     CurrentTimestamp,
 }

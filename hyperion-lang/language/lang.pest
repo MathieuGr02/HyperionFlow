@@ -55,12 +55,14 @@ query = { SOI ~ algebra ~ EOI }
 algebra = {
     from
     ~
-    ("|>" ~ (algebra_operator | composit_algebra_operator ))*
+    stage*
     ~
     into
 }
 
-composit_algebra_operator = { "{" ~ (algebra_operator)+ ~ "}" }
+stage = {"|>" ~ (algebra_operator | algebra_block )}
+
+algebra_block = { "{" ~ (algebra_operator)+ ~ "}" }
 algebra_operator = _{ project | filter | window | aggregate }
 
 // Algebra operations

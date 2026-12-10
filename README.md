@@ -6,12 +6,37 @@
 
 HyperionFlow is a database integrated heterogeneous stream processing engine capable of handling streaming data and processing at the database layer
 
+> [!WARNING]
+> HyperionFlow is a research project and under heavy development. 
+> Internal and external implementations are subject to changes and the system should only be used in an experimentation setting.
+
 ## Features
 
 ### Query language (QL)
 
 The HyperionFlow QL provides a unified definition and algebraic layer on top of the underlying storage semantics.
 The query language is compiled down to the underlying storage systems native QL.
+
+The HyperionFlow QL is a pipeline based QL, read from top to bottom.
+Each stage serves as the input for the next stage.
+Stages are seperated by the pipe character `|>`
+
+For example, the query
+
+```
+FROM SQL(raw)
+|> FILTER SQL(value > 1)
+|> WINDOW TUMBLING(col=_processing_time, size=10 SECONDS)
+|> AGGREGATE AVG(value) AS avg_value BY __WINDOW__
+|> PROJECT avg_value
+FROM SQL(processed)
+```
+
+Can be thought of as the following pipeline
+
+```
+table[raw] -> filter[value > 1] -> agg[avg(value) -> avg_value, window] -> project[avg_value] -> table[processed]
+```
 
 #### FROM & INTO
 
@@ -47,11 +72,11 @@ FILTER (<expr> | <escaper>), ...
 #### WINDOW
 
 ```
-WINDOW.COUNT(size=<int>)
+WINDOW COUNT(size=<int>)
 ```
 
 ```
-WINDOW.TUMBLE((col=<target>)?, size=<int>)
+WINDOW TUMBLE((col=<target>)?, size=<int>)
 ```
 
 #### AGGREGATE
@@ -85,6 +110,7 @@ The currently supported identifiers are `SQL`, `MQL` and `CYPHER`
 ### Event handlers
 
 #### Apache Kafka
+
 
 ## License
 

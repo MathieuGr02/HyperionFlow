@@ -1,25 +1,35 @@
 use pest::iterators::Pair;
 
-use crate::{ast::FromPair, error::ASTError, parser::Rule};
+use crate::{ast::FromPair, error::ASTError, expression::escape::StoreIdentifier, parser::Rule};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Scan {
     SQLScan(SQLScan),
     MQLScan(MQLScan),
     CypherScan(CypherScan),
 }
 
-#[derive(Debug)]
+impl Scan {
+    pub fn get_store_identifier(&self) -> StoreIdentifier {
+        match self {
+            Scan::SQLScan(_) => StoreIdentifier::SQL,
+            Scan::MQLScan(_) => StoreIdentifier::MQL,
+            Scan::CypherScan(_) => StoreIdentifier::CYPHER,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct SQLScan {
     pub table: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MQLScan {
     pub collection: String,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CypherScan {}
 
 impl<'i> FromPair<'i> for Scan {

@@ -6,7 +6,7 @@ use crate::ast::FromPair;
 use crate::error::ASTError;
 use crate::parser::Rule;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum StoreIdentifier {
     SQL,
     MQL,
@@ -44,7 +44,7 @@ impl<'i> FromPair<'i> for StoreIdentifier {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Escape {
     store_identifier: StoreIdentifier,
     inner: String,

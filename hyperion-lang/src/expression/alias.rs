@@ -5,7 +5,7 @@ use crate::expression_ast::LogicalExpression;
 use crate::parser::Rule;
 use crate::{ast::FromPair, expression::identifier::Identifier};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct AliasExpression {
     pub expression: LogicalExpression,
     pub alias: Option<Identifier>,

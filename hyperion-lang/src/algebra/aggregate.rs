@@ -5,7 +5,7 @@ use crate::{
     parser::Rule,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Aggregate {
     pub expr: AliasExpression,
     pub group_by: GroupBy,

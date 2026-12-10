@@ -3,9 +3,8 @@ mod common;
 #[cfg(test)]
 mod ast_parse {
     use crate::common::TestVisitor;
-    use hyperion_lang::algebra_ast::LogicalPlan;
     use hyperion_lang::error::ASTError;
-    use hyperion_lang::pipeline::LogicalPipeline;
+    use hyperion_lang::pipeline::PipelineAST;
     use hyperion_lang::{
         algebra::{Aggregate, Window, window::TimeUnit},
         expression::Identifier,
@@ -24,7 +23,8 @@ mod ast_parse {
             |> {window}
             |> INTO SQL(people)"
         );
-        let ast = LogicalPlan::parse(s.as_str())?;
+        let ast = PipelineAST::parse(s.as_str())?;
+        let plan = ast.plan();
 
         let check = move |window: &Window| match window {
             Window::CountWindow { column, size } => {
@@ -42,7 +42,7 @@ mod ast_parse {
             check_scan: None,
         };
 
-        ast.accept(&mut visitor);
+        plan.accept(&mut visitor);
 
         Ok(())
     }
@@ -73,7 +73,8 @@ mod ast_parse {
             |> {window}
             |> INTO SQL(people)"
         );
-        let ast = LogicalPlan::parse(s.as_str())?;
+        let ast = PipelineAST::parse(s.as_str())?;
+        let plan = ast.plan();
 
         let check = move |window: &Window| match window {
             Window::CountWindow { column, size } => panic!(),
@@ -97,7 +98,7 @@ mod ast_parse {
             check_scan: None,
         };
 
-        ast.accept(&mut visitor);
+        plan.accept(&mut visitor);
 
         Ok(())
     }
@@ -134,13 +135,14 @@ mod ast_parse {
             |> {aggregate}
             |> INTO SQL(people)"
         );
-        let ast = LogicalPlan::parse(s.as_str());
+        let ast = PipelineAST::parse(s.as_str());
 
         if let Err(e) = ast {
             panic!("{}", e);
         }
 
         let ast = ast.unwrap();
+        let plan = ast.plan();
 
         let check = move |aggregate: &Aggregate| {
             let group_by = &aggregate.group_by;
@@ -158,7 +160,7 @@ mod ast_parse {
             check_print: None,
             check_scan: None,
         };
-        ast.accept(&mut visitor);
+        plan.accept(&mut visitor);
     }
 
     #[test]
@@ -172,7 +174,7 @@ mod ast_parse {
             }}
             |> INTO SQL(people)"
         );
-        let ast = LogicalPipeline::parse(s.as_str());
+        let ast = PipelineAST::parse(s.as_str());
 
         if let Err(e) = ast {
             panic!("{}", e);

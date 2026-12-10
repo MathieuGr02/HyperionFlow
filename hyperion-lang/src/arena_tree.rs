@@ -4,7 +4,21 @@ use std::fmt::Display;
 #[derive(Debug, Clone, Copy)]
 pub struct Ref(usize);
 
+impl Default for Ref {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
 impl Ref {
+    pub fn empty() -> Self {
+        Ref(usize::MAX)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0 == usize::MAX
+    }
+
     pub fn zero() -> Self {
         Ref(0)
     }
@@ -21,7 +35,7 @@ impl Display for Ref {
 ///
 /// The user of this type is responsible for storing the returned references of the items stored in the tree.
 /// As such, the user should set the root after its done building the tree
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ArenaTree<T> {
     root: Option<Ref>,
     data: Vec<T>,

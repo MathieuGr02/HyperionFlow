@@ -4,10 +4,7 @@ use hyperion_core::{
     components::{sink::SinkError, source::SourceError, store::error::StoreError, task::TaskError},
     validatable::{Validatable, ValidationError},
 };
-use hyperion_lang::{
-    ast::{ASTError, LogicalPlan},
-    pipeline::LogicalPipeline,
-};
+use hyperion_lang::{algebra_ast::LogicalPlan, error::ASTError, pipeline::PipelineAST};
 use thiserror::Error;
 use tracing::{debug, error, trace};
 
@@ -119,8 +116,10 @@ impl Engine {
         } = Channel::new(self.config.channel_size);
 
         trace!("Parsing task query into logical plan");
-        let mut pipeline = LogicalPipeline::parse(&config.task.processor.query)
+        let mut pipeline = PipelineAST::parse(&config.task.processor.query)
             .map_err(|e| EngineError::Custom(e.to_string()))?;
+
+        let mut plan = pipeline.plan();
 
         trace!("Processing logical plan");
         let res = plan.accept_mut(&mut RuntimeVisitor::default());

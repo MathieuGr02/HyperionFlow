@@ -1,7 +1,5 @@
-use std::path::Component::CurDir;
-
 use hyperion_value::Integer;
-use pest::{Parser, iterators::Pair};
+use pest::iterators::Pair;
 use tracing::trace;
 
 use crate::{
@@ -15,137 +13,13 @@ use crate::{
     expression::Identifier,
     expression_ast::LogicalExpression,
     folder::AlgebraFolder,
-    parser::{LangParser, Rule},
+    parser::Rule,
     visitor::{AlgebraMutVisitor, AlgebraVisitor},
 };
 
 #[derive(Debug, Default)]
 pub struct LogicalPlan {
-    tree: ArenaTree<Algebra>,
-}
-
-impl<'i> FromPair<'i> for LogicalPlan {
-    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
-        let mut plan = Self::default();
-        match pair.as_rule() {
-            Rule::composit_algebra_operator => plan.build_ast(pair)?,
-            _ => {
-                let current = plan.build_algebra(pair, Ref::zero())?;
-                plan.tree.set_root(current);
-            }
-        }
-        Ok(plan)
-    }
-}
-
-impl LogicalPlan {
-    /// Parse a query into a [`LogicalPlan`] type
-    /// The plan is internally represented by an arena AST
-    pub fn parse(query: &str) -> Result<Self, ASTError> {
-        let pairs = LangParser::parse(Rule::query, query)
-            .map_err(|e| ASTError::ParsingError(format!("Algebra parsing error {e}")))?;
-
-        let query = pairs.into_iter().next().unwrap();
-        let algebra_query = query
-            .into_inner()
-            .into_iter()
-            .find(|p| p.as_rule() == Rule::algebra)
-            .ok_or(ASTError::MissingRule(Rule::algebra))?;
-
-        let mut logical_plan = Self::default();
-
-        logical_plan.build_ast(algebra_query)?;
-
-        Ok(logical_plan)
-    }
-
-    fn build_ast_from_vec(&mut self, pairs: Vec<Pair<'_, Rule>>) -> Result<(), ASTError> {
-        let mut current = Ref::zero();
-        for pair in pairs {
-            current = self.build_algebra(pair, current)?;
-        }
-
-        self.tree.set_root(current);
-        Ok(())
-    }
-
-    fn build_ast(&mut self, query: Pair<'_, Rule>) -> Result<(), ASTError> {
-        let pairs = query.into_inner().collect();
-        self.build_ast_from_vec(pairs)?;
-        Ok(())
-    }
-
-    fn build_algebra(&mut self, pair: Pair<'_, Rule>, input: Ref) -> Result<Ref, ASTError> {
-        trace!(rule = ?pair.as_rule(), "Parsing algebra pair");
-        let alg = match pair.as_rule() {
-            Rule::into => Algebra::Print {
-                print: Print::from_pair(pair)?,
-                input,
-            },
-            Rule::from => Algebra::Scan(Scan::from_pair(pair)?),
-            Rule::filter => {
-                let mut inner = pair.into_inner();
-                let expr_ast = LogicalExpression::parse_pair(inner.next().unwrap())?;
-
-                Algebra::Unary {
-                    alg: UnaryAlgebra::Filter(Filter {
-                        expression: expr_ast,
-                    }),
-                    input,
-                }
-            }
-            Rule::project => Algebra::Unary {
-                alg: UnaryAlgebra::Project(Project::from_pair(pair)?),
-                input,
-            },
-            Rule::count_window => {
-                let mut inner = pair.into_inner();
-                let size = inner.next().unwrap().as_str().replace("size=", "");
-                let size = Integer::from(size.parse::<i64>().unwrap());
-                Algebra::Unary {
-                    alg: UnaryAlgebra::Window(Window::CountWindow { column: None, size }),
-                    input,
-                }
-            }
-            Rule::tumble_window => {
-                let mut inner = pair.into_inner();
-                let column = inner.next().unwrap();
-                let size = inner.next().unwrap().as_str();
-                let unit = inner.next().unwrap();
-                let size = Integer::from(size.parse::<i64>().unwrap());
-                Algebra::Unary {
-                    alg: UnaryAlgebra::Window(Window::TumbleWindow {
-                        column: Some(Identifier::from_pair(column)?),
-                        size,
-                        unit: TimeUnit::from_pair(unit)?,
-                    }),
-                    input,
-                }
-            }
-            Rule::aggregate => Algebra::Unary {
-                alg: UnaryAlgebra::Aggregate(Aggregate::from_pair(pair)?),
-                input,
-            },
-            _ => {
-                return Err(ASTError::UnexpectedRule {
-                    expected: vec![
-                        Rule::from,
-                        Rule::into,
-                        Rule::filter,
-                        Rule::project,
-                        Rule::count_window,
-                        Rule::tumble_window,
-                        Rule::aggregate,
-                    ],
-                    found: pair.as_rule(),
-                    input: pair.as_str().to_string(),
-                });
-            }
-        };
-
-        let index = self.tree.add(alg);
-        Ok(index)
-    }
+    pub(crate) tree: ArenaTree<Algebra>,
 }
 
 impl LogicalPlan {

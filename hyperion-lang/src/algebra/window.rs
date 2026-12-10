@@ -3,7 +3,7 @@ use pest::iterators::Pair;
 
 use crate::{ast::FromPair, error::ASTError, expression::identifier::Identifier, parser::Rule};
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum TimeUnit {
     Seconds,
     Minutes,
@@ -24,7 +24,7 @@ impl<'i> FromPair<'i> for TimeUnit {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Window {
     /// `column`: Target time column to define select events
     /// Not set by the lang, responsiblity of the caller to set

@@ -10,7 +10,7 @@ use crate::{
     parser::{LangParser, Rule},
 };
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct LogicalExpression {
     tree: ArenaTree<Expression>,
 }

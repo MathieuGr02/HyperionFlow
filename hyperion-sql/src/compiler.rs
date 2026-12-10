@@ -1,9 +1,12 @@
+use std::collections::HashMap;
+
 use hyperion_lang::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
     expression::{BinExpOp, Escape, Identifier, Placeholder, UnExpOp, escape::StoreIdentifier},
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;
+use indexmap::IndexMap;
 use tracing::{trace, warn};
 
 use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
@@ -11,7 +14,7 @@ use crate::{database_type::DatabaseType, stores::postgres::util::SQLError};
 #[derive(Debug)]
 pub struct SQLQuery {
     pub insert: Option<SQLTarget>,
-    pub project: Vec<SQLAlias>,
+    pub project: IndexMap<Identifier, Option<SQLExpression>>,
     pub filter: Option<SQLExpression>,
     pub group_by: Vec<Identifier>,
     pub source: SQLSource,
@@ -25,18 +28,7 @@ pub struct SQLAlias {
 
 impl SQLQuery {
     pub fn get_target_columns(&self) -> Vec<Identifier> {
-        let mut columns = Vec::new();
-        for project_expr in self.project.iter() {
-            match project_expr.alias.as_ref() {
-                Some(alias) => columns.push(alias.to_owned()),
-                None => match &project_expr.expr {
-                    SQLExpression::Identifier(identifier) => columns.push(identifier.to_owned()),
-                    _ => (), //return Err(SQLError::Custom("Project expression not identifier")),
-                },
-            }
-        }
-
-        columns
+        self.project.keys().map(|k| k.to_owned()).collect()
     }
 }
 
@@ -47,12 +39,11 @@ impl SQLQuery {
         let rows: Vec<String> = self
             .project
             .iter()
-            .map(|p| {
-                let expr = p.expr.build(db);
-                if let Some(alias) = p.alias.as_ref() {
-                    format!("{} AS {}", expr, alias.clone().to_string())
+            .map(|(name, expr)| {
+                if let Some(expr) = expr {
+                    format!("{} AS {}", expr.build(db), name.clone().to_string())
                 } else {
-                    expr
+                    format!("{}", name.clone().to_string())
                 }
             })
             .collect();
@@ -134,7 +125,7 @@ impl AlgebraFolder for SQLQueryCompiler {
         match scan {
             Scan::SQLScan(sql_scan) => Ok(SQLQuery {
                 insert: None,
-                project: Vec::new(),
+                project: IndexMap::new(),
                 filter: None,
                 group_by: Vec::new(),
                 source: SQLSource {
@@ -172,11 +163,21 @@ impl AlgebraFolder for SQLQueryCompiler {
         let mut expr_compiler = SQLExpressionCompiler;
         for expr in project.expressions.iter() {
             let expr_res = expr.expression.fold(&mut expr_compiler)?;
-            let project_expr = SQLAlias {
-                expr: expr_res,
-                alias: expr.alias.clone(),
+            match expr_res {
+                SQLExpression::Identifier(identifier) => {
+                    if !input.project.contains_key(&identifier) {
+                        input.project.insert(identifier, None);
+                    }
+                }
+                _ => {
+                    let alias = expr.alias.clone().unwrap();
+                    if !input.project.contains_key(&alias) {
+                        input
+                            .project
+                            .insert(expr.alias.clone().unwrap(), Some(expr_res));
+                    }
+                }
             };
-            input.project.push(project_expr);
         }
         Ok(input)
     }
@@ -277,11 +278,10 @@ impl AlgebraFolder for SQLQueryCompiler {
         mut input: Self::Output,
     ) -> Result<Self::Output, Self::Error> {
         let expr = aggregate.expr.expression.fold(&mut SQLExpressionCompiler)?;
-        let alias = aggregate.expr.alias.clone();
+        let alias = aggregate.expr.alias.clone().unwrap();
 
-        let alias = SQLAlias { expr, alias };
+        input.project.insert(alias, Some(expr));
 
-        input.project.push(alias);
         input.group_by = aggregate.group_by.columns.clone();
         Ok(input)
     }

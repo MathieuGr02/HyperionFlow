@@ -76,6 +76,11 @@ where
 
     type Error = SinkError;
 
+    /// Loop has the following flow structure:
+    /// Receive all event messages
+    ///       |
+    ///       V
+    /// Next iteration
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         trace!("Starting");
 
@@ -106,10 +111,6 @@ where
                 }
             }
 
-            if let Err(e) = self.checkpoint.write_checkpoint() {
-                error!(error = %e, "Error writing checkpoint file");
-            }
-
             let m = ReadMessage {
                 time: latest.clone(),
             };
@@ -121,6 +122,10 @@ where
                     continue;
                 }
             };
+
+            if let Err(e) = self.checkpoint.write_checkpoint() {
+                error!(error = %e, "Error writing checkpoint file");
+            }
 
             if data.is_empty() {
                 trace!("No data");

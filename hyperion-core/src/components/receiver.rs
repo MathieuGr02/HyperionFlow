@@ -8,4 +8,5 @@ pub enum ReceiverError {
 
 pub trait Receiver<T> {
     fn receive(&self) -> Result<T, ReceiverError>;
+    fn receive_all(&self) -> Result<Vec<T>, ReceiverError>;
 }

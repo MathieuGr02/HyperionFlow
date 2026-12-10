@@ -30,7 +30,7 @@ def producer(produced_items: Queue):
         CURRENT_KEY += 1
         print(f"Adding produced message {(key, value)}")
         produced_items.put((key, value))
-        sleep(1)
+        sleep(0.1)
 
 def consumer(consumed_items: Queue):
     def key_decode(item) -> str:

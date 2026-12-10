@@ -4,20 +4,20 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum KafkaError {
     #[error("Error during sending: {0}")]
-    SendError(#[source] kafka::Error),
+    SendError(#[source] rdkafka::error::KafkaError),
     #[error("Error during polling: {0}")]
-    PollingError(#[source] kafka::Error),
+    PollingError(#[source] rdkafka::error::KafkaError),
     #[error("Unable to connect to Kafka with host={host:?}, port={port:?}")]
     ConnectionError {
         host: String,
         port: u16,
         #[source]
-        error: kafka::Error,
+        error: rdkafka::error::KafkaError,
     },
     #[error("Unable to mark message set as consumed")]
-    ConsumerError(#[source] kafka::Error),
+    ConsumerError(String),
     #[error("Unable to commit consumed messages")]
-    CommitError(#[source] kafka::Error),
+    CommitError(String),
 }
 
 impl Into<EventError> for KafkaError {

@@ -70,6 +70,19 @@ where
     type Output = ();
     type Error = TaskError;
 
+    /// Loop has the following flow structure:
+    /// Receive all event messages
+    ///       |
+    ///       V
+    /// Check trigger action -> Fire -> Process, write checkpoint, Reset trigger -> Send event to target -> Receive control from target
+    ///       |
+    ///    Continue
+    ///       |
+    ///       V
+    /// Send control message to source
+    ///       |
+    ///       V
+    /// Next iteration
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         trace!("Starting");
 
@@ -79,7 +92,13 @@ where
                 break;
             }
 
-            let res = self.source_receiver.receive();
+            trace!("Receiving event message from source");
+            let res = self
+                .source_receiver
+                .receive_all()
+                .map(|inner| inner.into_iter().flatten().collect::<Vec<EventMessage>>());
+
+            trace!("Finished receiving event message from source");
             let events = match res {
                 Ok(events) => events,
                 Err(e) => {
@@ -116,15 +135,22 @@ where
 
                     self.trigger.reset();
 
+                    trace!("Sending event message to target");
                     if let Err(e) = self.target_sender.send(vec![event]) {
                         error!(error = %e, "Error while sending event message");
                     }
+                    trace!("Finished sending event message to target");
+
+                    let res = self.target_receiver.receive();
+                    trace!(control = ?res)
                 }
             }
 
+            trace!("Sending control message to source");
             if let Err(e) = self.source_sender.send(ControlMessage::ACK) {
                 error!(error = %e, "Error sending control message");
             }
+            trace!("Finished sending control message to source");
         }
 
         Ok(())

@@ -87,6 +87,32 @@ where
     /// Here, data is continuously consumed from the external [EventConnector], which is then deserialized by the [Deserializer] and written to the data store of the [StoreWriter].
     ///
     /// Additionally, the latest written records are tracked via the [Checkpoint] such that in case of failure, the engine can restart and continue from the last processed set of records.
+    ///
+    /// Loop has the following flow structure:
+    /// Fetch records
+    ///       |
+    ///       V
+    /// Deserialize records
+    ///       |
+    ///       V
+    /// Send to Writer
+    ///       |
+    ///       V
+    /// Wait on writer control message -> NACK
+    ///      |
+    ///     ACK
+    ///      |
+    ///      V
+    /// Write checkpoint
+    /// Send event message to target
+    ///      |
+    ///      V
+    /// Wait on target control message -> NACK
+    ///      |
+    ///     ACK
+    ///      |
+    ///      V
+    /// Next iteration
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         info!("Starting");
 
@@ -155,8 +181,11 @@ where
             if let Err(e) = self.writer_sender.send(batch) {
                 error!(error = %e, "Error sending batch to writer");
             }
+            trace!("Finished sending batch to writer");
 
+            trace!("Receiving control message from writer");
             let res = self.writer_receiver.receive();
+            trace!("Received control message from writer");
             match res {
                 // Write successful.
                 // Can commit the offset of the consumer and write persistent checkpoint
@@ -172,9 +201,15 @@ where
                     }
 
                     // Send event messages to next component
+                    trace!("Sending event message to target");
                     if let Err(e) = self.target_sender.send(events) {
                         error!(error = %e, "Error while sending event message");
                     }
+                    trace!("Finished sending event message to target");
+
+                    match self.target_receiver.receive() {
+                        _ => (),
+                    };
                 }
                 // Write not successful.
                 //

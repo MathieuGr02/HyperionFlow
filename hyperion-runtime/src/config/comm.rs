@@ -52,5 +52,10 @@ impl<T> Receiver<T> for ChannelReceiver<T> {
         self.receiver
             .recv()
             .map_err(|e| ReceiverError::Custom(e.to_string()))
+        //self.receiver.try_iter().collect()
+    }
+
+    fn receive_all(&self) -> Result<Vec<T>, ReceiverError> {
+        Ok(self.receiver.try_iter().collect())
     }
 }

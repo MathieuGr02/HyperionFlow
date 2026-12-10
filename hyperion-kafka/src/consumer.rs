@@ -1,30 +1,36 @@
+use std::time::Duration;
+
+use crate::{config::KafkaConfiguration, error::KafkaError, position::KafkaPosition};
 use hyperion_core::{
     components::event::{consumer::EventConsumer, error::EventError},
     message::encoded::EncodedMessage,
 };
-use kafka::consumer::Consumer;
-
-use crate::{config::KafkaConfiguration, error::KafkaError, position::KafkaPosition};
+use rdkafka::{
+    ClientConfig, Message,
+    consumer::{BaseConsumer, CommitMode, Consumer},
+};
 
 #[derive(Debug)]
 pub struct KafkaConsumer {
     config: KafkaConfiguration,
-    client: Consumer,
+    client: BaseConsumer,
 }
 
 impl KafkaConsumer {
     pub fn connect(config: KafkaConfiguration) -> Result<Self, KafkaError> {
         let connection_string = format!("{}:{}", config.host, config.port);
-        let client = Consumer::from_hosts(vec![connection_string])
-            .with_topic(config.topic.to_owned())
-            .with_group(config.group.to_owned())
-            .with_offset_storage(Some(kafka::client::GroupOffsetStorage::Kafka))
+        let client: BaseConsumer = ClientConfig::new()
+            .set("bootstrap.servers", connection_string)
+            .set("group.id", &config.group)
+            .set("enable.auto.commit", "false")
+            .set("enable.auto.offset.store", "false")
+            .set("auto.offset.reset", "earliest")
             .create()
-            .map_err(|e| KafkaError::ConnectionError {
-                host: config.host.to_owned(),
-                port: config.port,
-                error: e,
-            })?;
+            .map_err(|e| KafkaError::ConsumerError(e.to_string()))?;
+
+        client
+            .subscribe(&[config.topic.as_str()])
+            .map_err(|e| KafkaError::ConsumerError(e.to_string()))?;
 
         Ok(KafkaConsumer { client, config })
     }
@@ -34,28 +40,30 @@ impl EventConsumer for KafkaConsumer {
     fn fetch(&mut self) -> Result<Vec<EncodedMessage>, EventError> {
         let mut messages = Vec::new();
 
-        for ms in self
-            .client
-            .poll()
-            .map_err(|e| KafkaError::PollingError(e).into())?
-            .iter()
-        {
-            for m in ms.messages() {
-                messages.push(EncodedMessage::new(
-                    Some(m.key.to_vec()),
-                    m.value.to_vec(),
-                    KafkaPosition {
-                        topic: self.config.topic.clone(),
-                        partition: self.config.partition,
-                        offset: m.offset,
-                    }
-                    .into(),
-                ));
-            }
+        loop {
+            let message = match self.client.poll(Duration::ZERO) {
+                Some(Ok(message)) => message,
+                Some(Err(e)) => return Err(EventError::FetchError(e.to_string())),
+                None => break,
+            };
+
+            let position = KafkaPosition {
+                topic: message.topic().to_owned(),
+                partition: message.partition(),
+                offset: message.offset(),
+            };
+
+            let encoded_message = EncodedMessage::new(
+                message.key().map(|key| key.to_vec()),
+                message.payload().unwrap_or_default().to_vec(),
+                position.into(),
+            );
 
             self.client
-                .consume_messageset(ms)
-                .map_err(|e| KafkaError::ConsumerError(e).into())?;
+                .store_offset(message.topic(), message.partition(), message.offset() + 1)
+                .map_err(|e| KafkaError::ConsumerError(e.to_string()).into())?;
+
+            messages.push(encoded_message);
         }
 
         Ok(messages)
@@ -63,9 +71,8 @@ impl EventConsumer for KafkaConsumer {
 
     fn commit(&mut self) -> Result<(), EventError> {
         self.client
-            .commit_consumed()
-            .map_err(|e| KafkaError::CommitError(e).into())?;
-
+            .commit_consumer_state(CommitMode::Sync)
+            .map_err(|e| KafkaError::CommitError(e.to_string()).into())?;
         Ok(())
     }
 }

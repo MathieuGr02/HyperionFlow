@@ -1,8 +1,9 @@
 use hyperion_lang::{
     algebra::{Filter, Print, Project, Scan, Window},
     arena_tree::{ArenaTree, Ref},
-    ast::{ASTError, LogicalExpression},
+    error::ASTError,
     expression::{BinExpOp, Escape, Identifier, UnExpOp, escape::StoreIdentifier},
+    expression_ast::LogicalExpression,
     folder::{AlgebraFolder, ExpressionFolder},
 };
 use hyperion_value::Value;

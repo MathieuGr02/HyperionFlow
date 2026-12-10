@@ -2,10 +2,11 @@ use std::fmt::Display;
 
 use pest::iterators::Pair;
 
-use crate::ast::{ASTError, FromPair};
+use crate::ast::FromPair;
+use crate::error::ASTError;
 use crate::parser::Rule;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum StoreIdentifier {
     SQL,
     MQL,
@@ -37,12 +38,13 @@ impl<'i> FromPair<'i> for StoreIdentifier {
                     Rule::CYPHER_IDENTIFIER,
                 ],
                 found: pair.as_rule(),
+                input: pair.as_str().to_string(),
             }),
         }
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Escape {
     store_identifier: StoreIdentifier,
     inner: String,

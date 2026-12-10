@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod expression_folder {
-    use hyperion_lang::ast::LogicalPlan;
+    use hyperion_lang::pipeline::PipelineAST;
     use hyperion_sql::{compiler::SQLQueryCompiler, stores::postgres::database::PostgreSQL};
     use rstest::rstest;
 
@@ -18,14 +18,14 @@ mod expression_folder {
     #[case("SQUARE")]
     #[case("SUM")]
     fn query_unary_function(#[case] f: &str) {
-        let query = format!("FROM SQL(users) PROJECT {f}(age) AS age INTO SQL(people)");
-        let ast = LogicalPlan::parse(query.as_str());
+        let query = format!("FROM SQL(users) |> PROJECT {f}(age) AS age INTO SQL(people)");
+        let ast = PipelineAST::parse(query.as_str());
         if let Err(e) = ast {
             panic!("{}", e)
         }
-        let ast = ast.unwrap();
+        let plan = ast.unwrap().plan();
 
-        let query = ast.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut SQLQueryCompiler);
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -64,14 +64,14 @@ mod expression_folder {
         "INSERT INTO people (exp_age, exp_value) SELECT EXP(age) AS exp_age, EXP(value) AS exp_value FROM users"
     )]
     fn query_projection(#[case] project: &str, #[case] expected: &str) {
-        let query = format!("FROM SQL(users) PROJECT {project} INTO SQL(people)");
-        let ast = LogicalPlan::parse(query.as_str());
+        let query = format!("FROM SQL(users) |> PROJECT {project} INTO SQL(people)");
+        let ast = PipelineAST::parse(query.as_str());
         if let Err(e) = ast {
             panic!("{}", e)
         }
-        let ast = ast.unwrap();
+        let plan = ast.unwrap().plan();
 
-        let query = ast.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut SQLQueryCompiler);
         if let Err(e) = query {
             panic!("{e}")
         }
@@ -92,14 +92,14 @@ mod expression_folder {
     #[case("EXP(age)")]
     #[case("EXP(EXP(age))")]
     fn query_filter(#[case] filter: &str) {
-        let query = format!("FROM SQL(users) PROJECT age FILTER {filter} INTO SQL(people)");
-        let ast = LogicalPlan::parse(query.as_str());
+        let query = format!("FROM SQL(users) |> PROJECT age |> FILTER {filter} INTO SQL(people)");
+        let ast = PipelineAST::parse(query.as_str());
         if let Err(e) = ast {
             panic!("{}", e)
         }
-        let ast = ast.unwrap();
+        let plan = ast.unwrap().plan();
 
-        let query = ast.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut SQLQueryCompiler);
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -123,19 +123,20 @@ mod expression_folder {
     fn query_tumble_window() {
         let query = format!(
             "FROM SQL(users)
-            PROJECT age FILTER EXP(age)
-            WINDOW TUMBLE(col=_processing_time, size=10 SECONDS)
+            |> PROJECT age
+            |> FILTER EXP(age)
+            |> WINDOW TUMBLE(col=_processing_time, size=10 SECONDS)
             INTO SQL(people)"
         );
 
-        let ast = LogicalPlan::parse(&query);
+        let ast = PipelineAST::parse(&query);
         if let Err(e) = ast {
             panic!("{}", e)
         }
 
-        let ast = ast.unwrap();
+        let plan = ast.unwrap().plan();
 
-        let query = ast.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut SQLQueryCompiler);
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -162,21 +163,22 @@ mod expression_folder {
     fn query_aggregate() {
         let query = format!(
             "FROM SQL(users)
-            PROJECT age
-            FILTER EXP(age)
-            WINDOW TUMBLE(col=_processing_time, size=10 SECONDS)
-            AGGREGATE AVG(age) AS avg BY lastname
+            |> FILTER SQL(age > 25)
+            |> WINDOW TUMBLE(col=_processing_time, size=10 SECONDS)
+            |> AGGREGATE AVG(age) AS avg BY __WINDOW__
+            |> PROJECT avg
             INTO SQL(people)"
         );
 
-        let ast = LogicalPlan::parse(&query);
+        let ast = PipelineAST::parse(&query);
         if let Err(e) = ast {
             panic!("{}", e)
         }
 
-        let ast = ast.unwrap();
+        let plan = ast.unwrap().plan();
+        dbg!(&plan);
 
-        let query = ast.fold(&mut SQLQueryCompiler);
+        let query = plan.fold(&mut SQLQueryCompiler);
         if let Err(e) = query {
             panic!("{}", e)
         }
@@ -194,7 +196,7 @@ mod expression_folder {
         assert_eq!(
             s,
             format!(
-                "INSERT INTO people (age, avg) SELECT age, AVG(age) AS avg FROM users WHERE (EXP(age)) AND (_processing_time >= $1 AND _processing_time <= $2) GROUP BY lastname"
+                "INSERT INTO people (avg) SELECT AVG(age) AS avg FROM users WHERE (age > 25) AND (_processing_time >= $1 AND _processing_time <= $2)"
             )
         )
     }

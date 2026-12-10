@@ -1,12 +1,11 @@
 use pest::iterators::Pair;
 
+use crate::error::ASTError;
+use crate::expression_ast::LogicalExpression;
 use crate::parser::Rule;
-use crate::{
-    ast::{ASTError, FromPair, LogicalExpression},
-    expression::identifier::Identifier,
-};
+use crate::{ast::FromPair, expression::identifier::Identifier};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct AliasExpression {
     pub expression: LogicalExpression,
     pub alias: Option<Identifier>,
@@ -39,6 +38,7 @@ impl<'i> FromPair<'i> for AliasExpression {
                 return Err(ASTError::UnexpectedRule {
                     expected: vec![Rule::IDENTIFIER, Rule::expr_alias],
                     found: pair.as_rule(),
+                    input: pair.as_str().to_string(),
                 });
             }
         };

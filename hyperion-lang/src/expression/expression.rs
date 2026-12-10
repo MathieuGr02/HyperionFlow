@@ -7,7 +7,7 @@ use crate::{
     expression::{BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp},
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Expression {
     // Leaf node expressions
     /// Escape expression

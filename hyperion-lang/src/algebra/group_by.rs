@@ -2,7 +2,7 @@ use std::vec;
 
 use pest::iterators::Pair;
 
-use crate::{ast::FromPair, expression::Identifier, parser::Rule};
+use crate::{ast::FromPair, error::ASTError, expression::Identifier, parser::Rule};
 
 #[derive(Debug, Clone)]
 pub struct GroupBy {
@@ -24,26 +24,27 @@ impl GroupBy {
 }
 
 impl<'i> FromPair<'i> for GroupBy {
-    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, crate::ast::ASTError> {
+    fn from_pair(pair: Pair<'i, Rule>) -> Result<Self, ASTError> {
         let mut columns = Vec::new();
         let mut window = false;
         let mut key = false;
 
         for inner in pair.into_inner().into_iter() {
             match inner.as_rule() {
-                Rule::aggregate_by_key => {
+                Rule::KEY_KEYWORD => {
                     key = true;
                 }
-                Rule::aggregate_by_window => {
+                Rule::WINDOW_KEYWORD => {
                     window = true;
                 }
                 Rule::IDENTIFIER => {
                     columns.push(Identifier::from_pair(inner)?);
                 }
                 _ => {
-                    return Err(crate::ast::ASTError::UnexpectedRule {
-                        expected: vec![Rule::aggregate_by_window, Rule::IDENTIFIER],
+                    return Err(ASTError::UnexpectedRule {
+                        expected: vec![Rule::WINDOW_KEYWORD, Rule::KEY_KEYWORD, Rule::IDENTIFIER],
                         found: inner.as_rule().to_owned(),
+                        input: inner.as_str().to_string(),
                     });
                 }
             }

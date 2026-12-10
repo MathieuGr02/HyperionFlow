@@ -46,9 +46,9 @@ name = "SQL_TASK"
 [pipelines.task.processor]
 query = """
     FROM SQL(raw)
-    PROJECT id, EXP(value) AS value
-    WINDOW TUMBLE(col=_ingestion_time,size=10 SECONDS)
-    AGGREGATE AVG(value) AS avg_value BY @WINDOW
+    |> WINDOW TUMBLE(col=_ingestion_time,size=10 SECONDS)
+    |> AGGREGATE AVG(value) AS avg_value BY __WINDOW__
+    |> PROJECT avg_value
     INTO SQL(processed)
     """
 
@@ -63,11 +63,10 @@ password = "postgres"
 [pipelines.task.schema]
 name = "processed"
 fields = [
-    { "name" = "value", "data_type" = "Float", nullable = false },
     { "name" = "avg_value", "data_type" = "Float", nullable = false },
-    { "name" = "_processing_time", "data_type" = "Float", nullable = false },
-    { "name" = "window_begin", "data_type" = "Float", nullable = false },
-    { "name" = "window_end", "data_type" = "Float", nullable = false },
+    { "name" = "_processing_time", "data_type" = "Timestamp", nullable = false },
+    { "name" = "window_begin", "data_type" = "Timestamp", nullable = false },
+    { "name" = "window_end", "data_type" = "Timestamp", nullable = false },
 ]
 
 ###################
@@ -95,7 +94,7 @@ port = 5432
 user = "postgres"
 dbname = "postgres"
 password = "postgres"
-query = "SELECT id, value, _processing_time FROM processed WHERE _processing_time > $1"
+query = "SELECT avg_value, _processing_time FROM processed WHERE _processing_time > $1"
 
 [pipelines.sink.producer]
 type = "kafka"

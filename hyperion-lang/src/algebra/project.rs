@@ -1,12 +1,8 @@
 use pest::iterators::Pair;
 
-use crate::{
-    ast::{ASTError, FromPair},
-    expression::alias::AliasExpression,
-    parser::Rule,
-};
+use crate::{ast::FromPair, error::ASTError, expression::alias::AliasExpression, parser::Rule};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Project {
     pub expressions: Vec<AliasExpression>,
 }

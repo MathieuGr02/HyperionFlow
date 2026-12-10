@@ -1,12 +1,8 @@
 use pest::iterators::Pair;
 
-use crate::{
-    ast::{ASTError, FromPair},
-    expression::Identifier,
-    parser::Rule,
-};
+use crate::{ast::FromPair, error::ASTError, expression::Identifier, parser::Rule};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Placeholder {
     identifier: Identifier,
 }

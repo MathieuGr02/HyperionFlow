@@ -2,7 +2,7 @@ use hyperion_value::Value;
 
 use crate::{
     algebra::{Aggregate, Filter, Print, Project, Scan, Window},
-    ast::ASTError,
+    error::ASTError,
     expression::{BinExpOp, Escape, Identifier, NullExpOp, Placeholder, UnExpOp},
 };
 

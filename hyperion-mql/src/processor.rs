@@ -1,10 +1,10 @@
 use hyperion_core::{
     components::store::{error::StoreError, processor::StoreProcessor},
-    message::process::{ProcessMessage, TimeRange},
+    message::process::ProcessMessage,
     schema::Schema,
     validatable::{Validatable, ValidationError},
 };
-use hyperion_lang::ast::LogicalPlan;
+use hyperion_lang::algebra_ast::LogicalPlan;
 use mongodb::{bson::Document, sync::Collection};
 use serde::Deserialize;
 

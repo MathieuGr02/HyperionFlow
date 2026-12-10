@@ -1,13 +1,11 @@
 use pest::iterators::Pair;
 
 use crate::{
-    algebra::GroupBy,
-    ast::{ASTError, FromPair},
-    expression::alias::AliasExpression,
+    algebra::GroupBy, ast::FromPair, error::ASTError, expression::alias::AliasExpression,
     parser::Rule,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Aggregate {
     pub expr: AliasExpression,
     pub group_by: GroupBy,

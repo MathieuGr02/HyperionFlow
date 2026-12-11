@@ -9,7 +9,11 @@ use thiserror::Error;
 use tracing::{debug, error, trace};
 
 use crate::{
-    config::{comm::Channel, engine::EngineConfig, pipeline::PipelineConfig},
+    config::{
+        comm::{Channel, DuplexSyncChannel},
+        engine::EngineConfig,
+        pipeline::PipelineConfig,
+    },
     runtime::{
         runtime_compiler::RuntimeCompiler,
         runtime_visitor::RuntimeVisitor,
@@ -86,34 +90,14 @@ impl Engine {
 
         debug!("Building pipeline configuration: {}", config.name);
 
-        let Channel {
-            sender: source_event_sender,
-            receiver: task_event_receiver,
-        } = Channel::new(self.config.channel_size);
+        let (writer_source_channel, source_writer_channel) =
+            DuplexSyncChannel::new_pair(self.config.channel_size);
 
-        let Channel {
-            sender: task_control_sender,
-            receiver: source_control_receiver,
-        } = Channel::new(self.config.channel_size);
+        let (source_task_channel, task_source_channel) =
+            DuplexSyncChannel::new_pair(self.config.channel_size);
 
-        let Channel {
-            sender: sink_control_sender,
-            receiver: task_control_receiver,
-        } = Channel::new(self.config.channel_size);
-
-        let Channel {
-            sender: task_event_sender,
-            receiver: sink_event_receiver,
-        } = Channel::new(self.config.channel_size);
-
-        let Channel {
-            sender: writer_batch_sender,
-            receiver: writer_batch_receiver,
-        } = Channel::new(self.config.channel_size);
-        let Channel {
-            sender: writer_control_sender,
-            receiver: writer_control_receiver,
-        } = Channel::new(self.config.channel_size);
+        let (task_sink_channel, sink_task_channel) =
+            DuplexSyncChannel::new_pair(self.config.channel_size);
 
         trace!("Parsing task query into logical plan");
         let mut pipeline = PipelineAST::parse(&config.task.processor.query)
@@ -142,12 +126,9 @@ impl Engine {
 
         let sources = config.source.build(
             &build_context,
-            writer_batch_sender,
-            writer_batch_receiver,
-            writer_control_sender,
-            writer_control_receiver,
-            source_event_sender,
-            source_control_receiver,
+            writer_source_channel,
+            source_writer_channel,
+            source_task_channel,
         )?;
         runnables.extend(sources);
 
@@ -155,19 +136,15 @@ impl Engine {
 
         let tasks = config.task.build(
             &build_context,
-            task_control_receiver,
-            task_control_sender,
-            task_event_receiver,
-            task_event_sender,
+            task_source_channel,
+            task_sink_channel,
             runtime.trigger_type.unwrap(),
         )?;
         runnables.extend(tasks);
 
         debug!("Building sink configuration: {}", config.sink.name);
 
-        let sinks = config
-            .sink
-            .build(&build_context, sink_event_receiver, sink_control_sender)?;
+        let sinks = config.sink.build(&build_context, sink_task_channel)?;
         runnables.extend(sinks);
 
         debug!("Adding pipeline configurations to thread manager");

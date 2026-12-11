@@ -1,13 +1,11 @@
-use std::sync::{Arc, atomic::AtomicBool};
-
-use hyperion_core::components::{component::Component, sink::Sink};
+use hyperion_core::{
+    components::{component::Component, sink::Sink},
+    message::{control_message::ControlMessage, event::EventMessage},
+};
 
 use crate::{
     config::{
-        comm::{ControlChannelSender, EventChannelReceiver},
-        producer::Producer,
-        reader::Reader,
-        serializer::SerializerType,
+        comm::DuplexSyncChannel, producer::Producer, reader::Reader, serializer::SerializerType,
     },
     runtime::{
         engine::EngineError,
@@ -16,7 +14,7 @@ use crate::{
 };
 
 pub type RuntimeSink =
-    Sink<ControlChannelSender, EventChannelReceiver, Reader, SerializerType, Producer>;
+    Sink<DuplexSyncChannel<ControlMessage, Vec<EventMessage>>, Reader, SerializerType, Producer>;
 
 impl Runnable for RuntimeSink {
     type Output = Result<(), EngineError>;

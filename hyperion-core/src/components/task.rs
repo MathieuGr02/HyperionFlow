@@ -3,10 +3,9 @@ use tracing::{Level, error, info, span, trace};
 
 use crate::{
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
         log::checkpoint::Checkpoint,
-        receiver::Receiver,
-        sender::Sender,
         store::processor::StoreProcessor,
         trigger::{Trigger, TriggerAction},
     },
@@ -16,41 +15,33 @@ use crate::{
 #[derive(Debug, Error)]
 pub enum TaskError {}
 
-pub struct Task<TR, TS, SR, SS, P, T, Ctx: ComponentContext = DefaultComponentContext> {
-    target_receiver: TR,
-    target_sender: TS,
-    source_receiver: SR,
-    source_sender: SS,
+pub struct Task<TGT, SRC, P, T, Ctx: ComponentContext = DefaultComponentContext> {
+    target_channel: TGT,
+    source_channel: SRC,
     processor: P,
     trigger: T,
     checkpoint: Checkpoint,
     ctx: Ctx,
 }
 
-impl<TR, TS, SR, SS, P, T> Task<TR, TS, SR, SS, P, T>
+impl<TGT, SRC, P, T> Task<TGT, SRC, P, T>
 where
-    TR: Receiver<ControlMessage>,
-    TS: Sender<Vec<EventMessage>>,
-    SR: Receiver<Vec<EventMessage>>,
-    SS: Sender<ControlMessage>,
+    TGT: DuplexChannel<Vec<EventMessage>, ControlMessage>,
+    SRC: DuplexChannel<ControlMessage, Vec<EventMessage>>,
     P: StoreProcessor,
     T: Trigger,
 {
     pub fn new(
         processor: P,
-        target_receiver: TR,
-        target_sender: TS,
-        source_receiver: SR,
-        source_sender: SS,
+        target_channel: TGT,
+        source_channel: SRC,
         trigger: T,
         checkpoint: Checkpoint,
     ) -> Result<Self, ()> {
         Ok(Task {
-            source_sender,
-            target_receiver,
+            target_channel,
+            source_channel,
             processor,
-            target_sender,
-            source_receiver,
             trigger,
             checkpoint,
             ctx: DefaultComponentContext::default(),
@@ -58,12 +49,10 @@ where
     }
 }
 
-impl<TR, TS, SR, SS, P, T> Component for Task<TR, TS, SR, SS, P, T>
+impl<TGT, SRC, P, T> Component for Task<TGT, SRC, P, T>
 where
-    TR: Receiver<ControlMessage>,
-    TS: Sender<Vec<EventMessage>>,
-    SR: Receiver<Vec<EventMessage>>,
-    SS: Sender<ControlMessage>,
+    TGT: DuplexChannel<Vec<EventMessage>, ControlMessage>,
+    SRC: DuplexChannel<ControlMessage, Vec<EventMessage>>,
     P: StoreProcessor,
     T: Trigger,
 {
@@ -94,7 +83,7 @@ where
 
             trace!("Receiving event message from source");
             let res = self
-                .source_receiver
+                .source_channel
                 .receive_all()
                 .map(|inner| inner.into_iter().flatten().collect::<Vec<EventMessage>>());
 
@@ -103,7 +92,7 @@ where
                 Ok(events) => events,
                 Err(e) => {
                     error!(error = %e, "Error receiving event messages");
-                    if let Err(e) = self.source_sender.send(ControlMessage::NACK) {
+                    if let Err(e) = self.source_channel.send(ControlMessage::NACK) {
                         error!(error = %e, "Error sending control message");
                     }
                     continue;
@@ -136,18 +125,18 @@ where
                     self.trigger.reset();
 
                     trace!("Sending event message to target");
-                    if let Err(e) = self.target_sender.send(vec![event]) {
+                    if let Err(e) = self.target_channel.send(vec![event]) {
                         error!(error = %e, "Error while sending event message");
                     }
                     trace!("Finished sending event message to target");
 
-                    let res = self.target_receiver.receive();
+                    let res = self.target_channel.receive();
                     trace!(control = ?res)
                 }
             }
 
             trace!("Sending control message to source");
-            if let Err(e) = self.source_sender.send(ControlMessage::ACK) {
+            if let Err(e) = self.source_channel.send(ControlMessage::ACK) {
                 error!(error = %e, "Error sending control message");
             }
             trace!("Finished sending control message to source");

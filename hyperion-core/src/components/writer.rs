@@ -3,37 +3,33 @@ use tracing::{error, trace};
 use crate::{
     batch::Batch,
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
-        receiver::Receiver,
-        sender::Sender,
         store::{error::StoreError, writer::StoreWriter},
     },
     message::control_message::ControlMessage,
 };
 
-pub struct WriterComponent<W, S, R, Ctx: ComponentContext = DefaultComponentContext> {
+pub struct WriterComponent<W, C, Ctx: ComponentContext = DefaultComponentContext> {
     writer: W,
-    sender: S,
-    receiver: R,
+    channel: C,
     ctx: Ctx,
 }
 
-impl<W, S, R> WriterComponent<W, S, R> {
-    pub fn new(writer: W, sender: S, receiver: R) -> Self {
+impl<W, C> WriterComponent<W, C> {
+    pub fn new(writer: W, channel: C) -> Self {
         Self {
             writer,
-            sender,
-            receiver,
+            channel,
             ctx: DefaultComponentContext::default(),
         }
     }
 }
 
-impl<W, S, R> Component for WriterComponent<W, S, R>
+impl<W, C> Component for WriterComponent<W, C>
 where
     W: StoreWriter,
-    S: Sender<ControlMessage>,
-    R: Receiver<Batch>,
+    C: DuplexChannel<ControlMessage, Batch>,
 {
     type Output = ();
     type Error = StoreError;
@@ -47,7 +43,7 @@ where
                 break;
             }
 
-            let res = self.receiver.receive();
+            let res = self.channel.receive();
             let batch = match res {
                 Ok(data) => data,
                 Err(e) => {
@@ -60,10 +56,10 @@ where
 
             let res = self.writer.write_batch(batch.data);
             match res {
-                Ok(_) => self.sender.send(ControlMessage::ACK),
+                Ok(_) => self.channel.send(ControlMessage::ACK),
                 Err(e) => {
                     error!(error = %e, "Error writing");
-                    self.sender.send(ControlMessage::NACK)
+                    self.channel.send(ControlMessage::NACK)
                 }
             };
         }

@@ -1,3 +1,5 @@
+use hyperion_core::message::control_message::ControlMessage;
+use hyperion_core::message::event::EventMessage;
 use hyperion_core::schema::Schema;
 use hyperion_core::{components::log::checkpoint::Checkpoint, validatable::Validatable};
 use serde::Deserialize;
@@ -11,7 +13,7 @@ use hyperion_mql::reader::MongoDBReader;
 #[cfg(feature = "sql")]
 use hyperion_sql::stores::postgres::reader::PostgreSQLReader;
 
-use crate::config::comm::{ControlChannelSender, EventChannelReceiver};
+use crate::config::comm::{ControlChannelSender, DuplexSyncChannel, EventChannelReceiver};
 use crate::config::producer::Producer;
 use crate::runtime::engine::BuildContext;
 use crate::runtime::runnable::{Runnable, ToRunnable};
@@ -47,8 +49,7 @@ impl SinkConfig {
     pub fn build(
         self,
         build_context: &BuildContext<'_>,
-        receiver: EventChannelReceiver,
-        sender: ControlChannelSender,
+        channel: DuplexSyncChannel<ControlMessage, Vec<EventMessage>>,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let reader = match self.reader {
@@ -78,15 +79,8 @@ impl SinkConfig {
         };
 
         let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
-        let sink = RuntimeSink::new(
-            sender,
-            receiver,
-            reader,
-            self.serializer,
-            producer,
-            checkpoint,
-        )
-        .map_err(|_| EngineError::ConnectionError("Error building runtime sink".to_string()))?;
+        let sink = RuntimeSink::new(channel, reader, self.serializer, producer, checkpoint)
+            .map_err(|_| EngineError::ConnectionError("Error building runtime sink".to_string()))?;
 
         let sink = (self.name, sink.to_runnable());
         Ok(vec![sink])

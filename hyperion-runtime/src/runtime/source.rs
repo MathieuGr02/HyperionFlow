@@ -1,13 +1,13 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
-use hyperion_core::components::{component::Component, source::Source};
+use hyperion_core::{
+    batch::Batch,
+    components::{component::Component, source::Source},
+    message::{control_message::ControlMessage, event::EventMessage},
+};
 
 use crate::{
-    config::{
-        comm::{BatchChannelSender, ControlChannelReceiver, EventChannelSender},
-        consumer::Consumer,
-        deserializer::DeserializerType,
-    },
+    config::{comm::DuplexSyncChannel, consumer::Consumer, deserializer::DeserializerType},
     runtime::{
         engine::EngineError,
         runnable::{Runnable, ToRunnable},
@@ -17,9 +17,8 @@ use crate::{
 pub type RuntimeSource = Source<
     Consumer,
     DeserializerType,
-    BatchChannelSender,
-    EventChannelSender,
-    ControlChannelReceiver,
+    DuplexSyncChannel<Batch, ControlMessage>,
+    DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
 >;
 
 impl Runnable for RuntimeSource {

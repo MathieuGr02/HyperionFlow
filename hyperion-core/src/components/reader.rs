@@ -1,36 +1,32 @@
 use crate::{
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
-        receiver::Receiver,
-        sender::Sender,
         store::{error::StoreError, reader::StoreReader},
     },
     message::{data::DataMessage, event::EventMessage},
 };
 
-pub struct ReaderComponent<RE, S, R, Ctx: ComponentContext = DefaultComponentContext> {
+pub struct ReaderComponent<RE, C, Ctx: ComponentContext = DefaultComponentContext> {
     reader: RE,
-    sender: S,
-    receiver: R,
+    channel: C,
     ctx: Ctx,
 }
 
-impl<RE, S, R> ReaderComponent<RE, S, R> {
-    pub fn new(reader: RE, sender: S, receiver: R) -> Self {
+impl<RE, C> ReaderComponent<RE, C> {
+    pub fn new(reader: RE, channel: C) -> Self {
         Self {
+            channel,
             reader,
-            sender,
-            receiver,
             ctx: DefaultComponentContext::default(),
         }
     }
 }
 
-impl<RE, S, R> Component for ReaderComponent<RE, S, R>
+impl<RE, C> Component for ReaderComponent<RE, C>
 where
     RE: StoreReader,
-    S: Sender<DataMessage>,
-    R: Receiver<EventMessage>,
+    C: DuplexChannel<DataMessage, EventMessage>,
 {
     type Output = ();
     type Error = StoreError;

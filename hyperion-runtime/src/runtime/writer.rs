@@ -1,16 +1,18 @@
-use hyperion_core::components::{
-    component::Component, store::writer::StoreWriter, writer::WriterComponent,
+use hyperion_core::{
+    batch::Batch,
+    components::{component::Component, store::writer::StoreWriter, writer::WriterComponent},
+    message::control_message::ControlMessage,
 };
 
 use crate::{
-    config::comm::{BatchChannelReceiver, ControlChannelSender},
+    config::comm::{BatchChannelReceiver, ControlChannelSender, DuplexSyncChannel},
     runtime::{
         engine::EngineError,
         runnable::{Runnable, ToRunnable},
     },
 };
 
-pub type RuntimeWriter<W> = WriterComponent<W, ControlChannelSender, BatchChannelReceiver>;
+pub type RuntimeWriter<W> = WriterComponent<W, DuplexSyncChannel<ControlMessage, Batch>>;
 
 impl<W> Runnable for RuntimeWriter<W>
 where

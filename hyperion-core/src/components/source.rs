@@ -4,12 +4,11 @@ use tracing::{error, info, trace, warn};
 use crate::{
     batch::{Batch, BatchId},
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
         event::{consumer::EventConsumer, error::EventError},
         log::checkpoint::{Checkpoint, CheckpointError},
-        receiver::Receiver,
-        sender::Sender,
-        store::{error::StoreError, writer::StoreWriter},
+        store::error::StoreError,
     },
     deserializer::{DeserializationError, Deserializer},
     message::{control_message::ControlMessage, data::DataMessage, event::EventMessage},
@@ -31,40 +30,33 @@ pub enum SourceError {
 
 /// The [Source] is a generic construct acting as the entry point of data from an external event source into the engine.
 #[derive(Debug)]
-pub struct Source<C, D, WS, TS, R, Ctx: ComponentContext = DefaultComponentContext> {
+pub struct Source<C, D, WRT, TGT, Ctx: ComponentContext = DefaultComponentContext> {
     consumer: C,
     deserializer: D,
-    writer_sender: WS,
-    writer_receiver: R,
-    target_sender: TS,
-    target_receiver: R,
+    writer_channel: WRT,
+    target_channel: TGT,
     checkpoint: Checkpoint,
     ctx: Ctx,
 }
 
-impl<C, D, WS, TS, R> Source<C, D, WS, TS, R>
+impl<C, D, WRT, TGT> Source<C, D, WRT, TGT>
 where
     C: EventConsumer,
     D: Deserializer,
-    WS: Sender<Batch>,
-    TS: Sender<Vec<EventMessage>>,
-    R: Receiver<ControlMessage>,
+    WRT: DuplexChannel<Batch, ControlMessage>,
+    TGT: DuplexChannel<Vec<EventMessage>, ControlMessage>,
 {
     pub fn new(
         external: C,
         deserializer: D,
-        writer_sender: WS,
-        writer_receiver: R,
-        target_sender: TS,
-        target_receiver: R,
+        writer_channel: WRT,
+        target_channel: TGT,
         checkpoint: Checkpoint,
     ) -> Result<Self, ()> {
         Ok(Source {
             consumer: external,
-            writer_sender,
-            writer_receiver,
-            target_sender,
-            target_receiver,
+            writer_channel,
+            target_channel,
             deserializer,
             checkpoint,
             ctx: DefaultComponentContext::default(),
@@ -72,13 +64,12 @@ where
     }
 }
 
-impl<C, D, WS, TS, R> Component for Source<C, D, WS, TS, R>
+impl<C, D, WRT, TGT> Component for Source<C, D, WRT, TGT>
 where
     C: EventConsumer,
     D: Deserializer,
-    WS: Sender<Batch>,
-    TS: Sender<Vec<EventMessage>>,
-    R: Receiver<ControlMessage>,
+    WRT: DuplexChannel<Batch, ControlMessage>,
+    TGT: DuplexChannel<Vec<EventMessage>, ControlMessage>,
 {
     type Output = ();
     type Error = SourceError;
@@ -178,13 +169,13 @@ where
             };
 
             trace!("Sending batch {} to writer", batch.batch_id);
-            if let Err(e) = self.writer_sender.send(batch) {
+            if let Err(e) = self.writer_channel.send(batch) {
                 error!(error = %e, "Error sending batch to writer");
             }
             trace!("Finished sending batch to writer");
 
             trace!("Receiving control message from writer");
-            let res = self.writer_receiver.receive();
+            let res = self.writer_channel.receive();
             trace!("Received control message from writer");
             match res {
                 // Write successful.
@@ -202,12 +193,12 @@ where
 
                     // Send event messages to next component
                     trace!("Sending event message to target");
-                    if let Err(e) = self.target_sender.send(events) {
+                    if let Err(e) = self.target_channel.send(events) {
                         error!(error = %e, "Error while sending event message");
                     }
                     trace!("Finished sending event message to target");
 
-                    match self.target_receiver.receive() {
+                    match self.target_channel.receive() {
                         _ => (),
                     };
                 }

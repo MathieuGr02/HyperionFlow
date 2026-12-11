@@ -1,5 +1,6 @@
 use hyperion_core::{
     components::log::checkpoint::Checkpoint,
+    message::{control_message::ControlMessage, event::EventMessage},
     schema::Schema,
     validatable::{Validatable, ValidationError},
 };
@@ -7,9 +8,7 @@ use serde::Deserialize;
 
 use crate::{
     config::{
-        comm::{
-            ControlChannelReceiver, ControlChannelSender, EventChannelReceiver, EventChannelSender,
-        },
+        comm::DuplexSyncChannel,
         processor::{Processor, ProcessorConfig, ProcessorConfigType},
         trigger::TriggerType,
     },
@@ -46,10 +45,8 @@ impl TaskConfig {
     pub fn build(
         self,
         build_context: &BuildContext<'_>,
-        control_receiver: ControlChannelReceiver,
-        control_sender: ControlChannelSender,
-        event_receiver: EventChannelReceiver,
-        event_sender: EventChannelSender,
+        source_channel: DuplexSyncChannel<ControlMessage, Vec<EventMessage>>,
+        target_channel: DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
         trigger: TriggerType,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
@@ -73,10 +70,8 @@ impl TaskConfig {
         let checkpoint = Checkpoint::new(build_context.checkpoint_path, self.name.clone());
         let task = RuntimeTask::new(
             operator,
-            control_receiver,
-            event_sender,
-            event_receiver,
-            control_sender,
+            target_channel,
+            source_channel,
             trigger,
             checkpoint,
         )

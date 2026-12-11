@@ -1,11 +1,15 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
-use hyperion_core::components::{component::Component, task::Task};
+use hyperion_core::{
+    components::{component::Component, task::Task},
+    message::{control_message::ControlMessage, event::EventMessage},
+};
 
 use crate::{
     config::{
         comm::{
-            ControlChannelReceiver, ControlChannelSender, EventChannelReceiver, EventChannelSender,
+            ControlChannelReceiver, ControlChannelSender, DuplexSyncChannel, EventChannelReceiver,
+            EventChannelSender,
         },
         processor::Processor,
         trigger::TriggerType,
@@ -17,10 +21,8 @@ use crate::{
 };
 
 pub type RuntimeTask = Task<
-    ControlChannelReceiver,
-    EventChannelSender,
-    EventChannelReceiver,
-    ControlChannelSender,
+    DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
+    DuplexSyncChannel<ControlMessage, Vec<EventMessage>>,
     Processor,
     TriggerType,
 >;

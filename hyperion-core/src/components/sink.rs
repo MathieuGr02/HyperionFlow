@@ -4,31 +4,29 @@ use tracing::{error, trace};
 
 use crate::{
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
         log::checkpoint::Checkpoint,
-        sender::Sender,
     },
     message::{control_message::ControlMessage, event::EventMessage},
     serializer::Serializer,
 };
 use crate::{
-    components::{event::producer::EventProducer, receiver::Receiver, store::reader::StoreReader},
+    components::{event::producer::EventProducer, store::reader::StoreReader},
     message::read::ReadMessage,
 };
 
 #[derive(Debug, Error)]
 pub enum SinkError {}
 
-pub struct Sink<SS, SR, R, S, EP, Ctx: ComponentContext = DefaultComponentContext>
+pub struct Sink<C, R, S, EP, Ctx: ComponentContext = DefaultComponentContext>
 where
-    SS: Sender<ControlMessage>,
-    SR: Receiver<Vec<EventMessage>>,
+    C: DuplexChannel<ControlMessage, Vec<EventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
 {
-    sender: SS,
-    receiver: SR,
+    channel: C,
     reader: R,
     serializer: S,
     producer: EP,
@@ -36,25 +34,22 @@ where
     ctx: Ctx,
 }
 
-impl<SS, SR, R, S, EP> Sink<SS, SR, R, S, EP>
+impl<C, R, S, EP> Sink<C, R, S, EP>
 where
-    SS: Sender<ControlMessage>,
-    SR: Receiver<Vec<EventMessage>>,
+    C: DuplexChannel<ControlMessage, Vec<EventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
 {
     pub fn new(
-        sender: SS,
-        receiver: SR,
+        channel: C,
         reader: R,
         serializer: S,
         producer: EP,
         checkpoint: Checkpoint,
     ) -> Result<Self, ()> {
         Ok(Sink {
-            sender,
-            receiver,
+            channel,
             reader,
             serializer,
             producer,
@@ -64,10 +59,9 @@ where
     }
 }
 
-impl<SS, SR, R, S, EP> Component for Sink<SS, SR, R, S, EP>
+impl<C, R, S, EP> Component for Sink<C, R, S, EP>
 where
-    SS: Sender<ControlMessage>,
-    SR: Receiver<Vec<EventMessage>>,
+    C: DuplexChannel<ControlMessage, Vec<EventMessage>>,
     R: StoreReader,
     S: Serializer,
     EP: EventProducer,
@@ -92,12 +86,12 @@ where
                 break;
             }
 
-            let res = self.receiver.receive();
+            let res = self.channel.receive();
             let events = match res {
                 Ok(events) => events,
                 Err(e) => {
                     error!(error = %e, "Error receiving event messages");
-                    if let Err(e) = self.sender.send(ControlMessage::NACK) {
+                    if let Err(e) = self.channel.send(ControlMessage::NACK) {
                         error!(error = %e, "Error sending control message");
                         break;
                     }
@@ -144,7 +138,7 @@ where
                 error!(error = %e, "Error pushing data to external source");
             }
 
-            let res = self.sender.send(ControlMessage::ACK);
+            let res = self.channel.send(ControlMessage::ACK);
             if let Err(e) = res {
                 error!(error = %e, "Error sending control message");
             }

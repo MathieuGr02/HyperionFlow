@@ -58,4 +58,8 @@ impl<T> Receiver<T> for ChannelReceiver<T> {
     fn receive_all(&self) -> Result<Vec<T>, ReceiverError> {
         Ok(self.receiver.try_iter().collect())
     }
+
+    fn flush(&mut self) {
+        self.receive_all();
+    }
 }

@@ -1,5 +1,5 @@
 use thiserror::Error;
-use tracing::{Level, error, info, span, trace};
+use tracing::{error, info, trace};
 
 use crate::{
     components::{
@@ -7,7 +7,6 @@ use crate::{
         log::checkpoint::Checkpoint,
         receiver::Receiver,
         sender::Sender,
-        store::processor::StoreProcessor,
         trigger::{Trigger, TriggerAction},
     },
     message::{control_message::ControlMessage, event::EventMessage},
@@ -16,28 +15,25 @@ use crate::{
 #[derive(Debug, Error)]
 pub enum TaskError {}
 
-pub struct Task<TR, TS, SR, SS, P, T, Ctx: ComponentContext = DefaultComponentContext> {
+pub struct Task<TR, TS, SR, SS, T, Ctx: ComponentContext = DefaultComponentContext> {
     target_receiver: TR,
     target_sender: TS,
     source_receiver: SR,
     source_sender: SS,
-    processor: P,
     trigger: T,
     checkpoint: Checkpoint,
     ctx: Ctx,
 }
 
-impl<TR, TS, SR, SS, P, T> Task<TR, TS, SR, SS, P, T>
+impl<TR, TS, SR, SS, T> Task<TR, TS, SR, SS, T>
 where
     TR: Receiver<ControlMessage>,
     TS: Sender<Vec<EventMessage>>,
     SR: Receiver<Vec<EventMessage>>,
     SS: Sender<ControlMessage>,
-    P: StoreProcessor,
     T: Trigger,
 {
     pub fn new(
-        processor: P,
         target_receiver: TR,
         target_sender: TS,
         source_receiver: SR,
@@ -48,7 +44,6 @@ where
         Ok(Task {
             source_sender,
             target_receiver,
-            processor,
             target_sender,
             source_receiver,
             trigger,
@@ -58,13 +53,12 @@ where
     }
 }
 
-impl<TR, TS, SR, SS, P, T> Component for Task<TR, TS, SR, SS, P, T>
+impl<TR, TS, SR, SS, T> Component for Task<TR, TS, SR, SS, T>
 where
     TR: Receiver<ControlMessage>,
     TS: Sender<Vec<EventMessage>>,
     SR: Receiver<Vec<EventMessage>>,
     SS: Sender<ControlMessage>,
-    P: StoreProcessor,
     T: Trigger,
 {
     type Output = ();
@@ -120,29 +114,17 @@ where
                 let action = res.unwrap();
 
                 if let TriggerAction::Fire(m) = action {
-                    trace!(action = ?m, "Triggering processor");
-                    if let Err(e) = self.processor.process(m) {
-                        error!(error = %e, "Error while executing task operation");
-                    }
-
                     if let Err(e) = self.checkpoint.stage_checkpoint(&event.position) {
                         error!(error = %e, "Error staging task checkpoint file");
                     }
+
+                    self.sen
 
                     if let Err(e) = self.checkpoint.write_checkpoint() {
                         error!(error = %e, "Error writing task checkpoint file");
                     }
 
                     self.trigger.reset();
-
-                    trace!("Sending event message to target");
-                    if let Err(e) = self.target_sender.send(vec![event]) {
-                        error!(error = %e, "Error while sending event message");
-                    }
-                    trace!("Finished sending event message to target");
-
-                    let res = self.target_receiver.receive();
-                    trace!(control = ?res)
                 }
             }
 

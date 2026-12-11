@@ -6,8 +6,7 @@ pub mod sink;
 pub mod source;
 pub mod task;
 
-pub mod receiver;
-pub mod sender;
+pub mod comm;
 
 pub mod trigger;
 

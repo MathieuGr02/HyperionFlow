@@ -1,8 +1,7 @@
-use crate::{
+/*use crate::{
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
-        receiver::Receiver,
-        sender::Sender,
         trigger::{Trigger, TriggerError},
     },
     message::{event::EventMessage, process::ProcessMessage},
@@ -22,8 +21,7 @@ pub struct WindowSchedulerComponent<T, R, S, Ctx: ComponentContext = DefaultComp
 impl<T, R, S> WindowSchedulerComponent<T, R, S>
 where
     T: Trigger,
-    R: Receiver<Vec<EventMessage>>,
-    S: Sender<ProcessMessage>,
+    TGT: DuplexChannel<ProcessMessage, Vec<EventMessage>>,
 {
     pub fn new(receiver: R, sender: S, trigger: T) -> Self {
         Self {
@@ -63,3 +61,4 @@ where
         }
     }
 }
+*/

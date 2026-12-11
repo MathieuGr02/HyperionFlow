@@ -2,8 +2,9 @@ use std::sync::mpsc::{self, SyncSender};
 
 use hyperion_core::{
     batch::Batch,
-    components::{
-        receiver::{self, Receiver, ReceiverError},
+    components::comm::{
+        duplex::{DuplexChannel, DuplexError},
+        receiver::{Receiver, ReceiverError},
         sender::{Sender, SenderError},
     },
     message::{control_message::ControlMessage, event::EventMessage},
@@ -61,5 +62,67 @@ impl<T> Receiver<T> for ChannelReceiver<T> {
 
     fn flush(&mut self) {
         self.receive_all();
+    }
+}
+
+pub struct DuplexSyncChannel<Send, Recv> {
+    sender: ChannelSender<Send>,
+    receiver: ChannelReceiver<Recv>,
+}
+
+impl<Send, Recv> DuplexSyncChannel<Send, Recv> {
+    pub fn new_pair(size: usize) -> (DuplexSyncChannel<Send, Recv>, DuplexSyncChannel<Recv, Send>) {
+        let Channel {
+            sender: sender_1,
+            receiver: receiver_1,
+        } = Channel::new(size);
+        let Channel {
+            sender: sender_2,
+            receiver: receiver_2,
+        } = Channel::new(size);
+
+        (
+            DuplexSyncChannel {
+                sender: sender_1,
+                receiver: receiver_2,
+            },
+            DuplexSyncChannel {
+                sender: sender_2,
+                receiver: receiver_1,
+            },
+        )
+    }
+}
+
+impl<Send, Recv> DuplexChannel<Send, Recv> for DuplexSyncChannel<Send, Recv> {
+    fn send(&self, item: Send) -> Result<(), DuplexError> {
+        self.sender
+            .send(item)
+            .map_err(|e| DuplexError::SenderError(e.to_string()))
+    }
+
+    fn send_all(&self, items: Vec<Send>) -> Result<(), DuplexError> {
+        for item in items {
+            self.send(item)?;
+        }
+
+        Ok(())
+    }
+
+    fn receive(&self) -> Result<Recv, DuplexError> {
+        self.receiver
+            .receive()
+            .map_err(|e| DuplexError::ReceiverError(e.to_string()))
+    }
+
+    fn receive_all(&self) -> Result<Vec<Recv>, DuplexError> {
+        self.receiver
+            .receive_all()
+            .map_err(|e| DuplexError::ReceiverError(e.to_string()))
+    }
+
+    fn flush_receiver(&self) -> Result<(), DuplexError> {
+        self.receive_all()?;
+        Ok(())
     }
 }

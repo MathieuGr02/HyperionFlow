@@ -2,42 +2,37 @@ use tracing::{error, trace};
 
 use crate::{
     components::{
+        comm::duplex::DuplexChannel,
         component::{Component, ComponentContext, DefaultComponentContext},
-        receiver::Receiver,
-        sender::Sender,
         store::{error::StoreError, processor::StoreProcessor},
     },
     message::{control_message::ControlMessage, process::ProcessMessage},
 };
 
-pub struct ProcessorComponent<P, S, R, Ctx: ComponentContext = DefaultComponentContext> {
+pub struct ProcessorComponent<P, C, Ctx: ComponentContext = DefaultComponentContext> {
     processor: P,
-    sender: S,
-    receiver: R,
+    channel: C,
     ctx: Ctx,
 }
 
-impl<P, S, R> ProcessorComponent<P, S, R>
+impl<P, C> ProcessorComponent<P, C>
 where
     P: StoreProcessor,
-    S: Sender<ControlMessage>,
-    R: Receiver<ProcessMessage>,
+    C: DuplexChannel<ControlMessage, ProcessMessage>,
 {
-    pub fn new(processor: P, sender: S, receiver: R) -> Self {
+    pub fn new(processor: P, channel: C) -> Self {
         Self {
+            channel,
             processor,
-            sender,
-            receiver,
             ctx: DefaultComponentContext::default(),
         }
     }
 }
 
-impl<P, S, R> Component for ProcessorComponent<P, S, R>
+impl<P, C> Component for ProcessorComponent<P, C>
 where
     P: StoreProcessor,
-    S: Sender<ControlMessage>,
-    R: Receiver<ProcessMessage>,
+    C: DuplexChannel<ControlMessage, ProcessMessage>,
 {
     type Output = ();
 
@@ -45,7 +40,7 @@ where
 
     fn main_loop(&mut self) -> Result<Self::Output, Self::Error> {
         loop {
-            let message = match self.receiver.receive() {
+            let message = match self.channel.receive() {
                 Ok(message) => message,
                 Err(e) => {
                     error!(error = %e, "Error receiving process message");
@@ -56,16 +51,10 @@ where
             trace!(action = ?message, "Triggering processor");
             if let Err(e) = self.processor.process(message) {
                 error!(error = %e, "Error while executing task operation");
+                self.channel.send(ControlMessage::NACK);
+            } else {
+                self.channel.send(ControlMessage::ACK);
             }
-
-            trace!("Sending event message to target");
-            if let Err(e) = self.target_sender.send(vec![event]) {
-                error!(error = %e, "Error while sending event message");
-            }
-            trace!("Finished sending event message to target");
-
-            let res = self.target_receiver.receive();
-            trace!(control = ?res);
         }
     }
 }

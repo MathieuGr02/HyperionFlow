@@ -1,5 +1,9 @@
 use hyperion_core::{
-    components::log::checkpoint::Checkpoint, schema::Schema, validatable::Validatable,
+    batch::Batch,
+    components::log::checkpoint::Checkpoint,
+    message::{control_message::ControlMessage, event::EventMessage},
+    schema::Schema,
+    validatable::Validatable,
 };
 use serde::Deserialize;
 
@@ -7,10 +11,7 @@ use serde::Deserialize;
 use crate::runtime::writer::RuntimeWriter;
 use crate::{
     config::{
-        comm::{
-            BatchChannelReceiver, BatchChannelSender, ControlChannelReceiver, ControlChannelSender,
-            EventChannelSender,
-        },
+        comm::DuplexSyncChannel,
         consumer::{Consumer, ConsumerConfig},
         deserializer::DeserializerType,
         writer::{Writer, WriterConfig},
@@ -63,8 +64,7 @@ impl SourceConfig {
 
     fn build_writer(
         config: WriterConfig,
-        receiver: BatchChannelReceiver,
-        sender: ControlChannelSender,
+        channel: DuplexSyncChannel<ControlMessage, Batch>,
         build_context: &BuildContext<'_>,
         schema: &Schema,
     ) -> Result<Writer, EngineError> {
@@ -73,19 +73,19 @@ impl SourceConfig {
             WriterConfig::Postgres(config) => {
                 let writer = PostgreSQLWriter::connect(config, schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
-                Writer::Postgres(RuntimeWriter::new(writer, sender, receiver))
+                Writer::Postgres(RuntimeWriter::new(writer, channel))
             }
             #[cfg(feature = "mql")]
             WriterConfig::Mongodb(config) => {
                 let writer = MongoDBWriter::connect(config, schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
-                Writer::Mongodb(RuntimeWriter::new(writer, sender, receiver))
+                Writer::Mongodb(RuntimeWriter::new(writer, channel))
             }
             #[cfg(feature = "cypher")]
             WriterConfig::Neo4j(config) => {
                 let writer = Neo4jWriter::connect(config, schema)
                     .map_err(|e| EngineError::ConnectionError(e.to_string()))?;
-                Writer::Neo4j(RuntimeWriter::new(writer, sender, receiver))
+                Writer::Neo4j(RuntimeWriter::new(writer, channel))
             }
         };
 
@@ -95,19 +95,15 @@ impl SourceConfig {
     pub fn build(
         self,
         build_context: &BuildContext<'_>,
-        writer_batch_sender: BatchChannelSender,
-        writer_batch_receiver: BatchChannelReceiver,
-        writer_control_sender: ControlChannelSender,
-        writer_control_receiver: ControlChannelReceiver,
-        target_sender: EventChannelSender,
-        target_receiver: ControlChannelReceiver,
+        writer_source_channel: DuplexSyncChannel<ControlMessage, Batch>,
+        source_writer_channel: DuplexSyncChannel<Batch, ControlMessage>,
+        source_target_channel: DuplexSyncChannel<Vec<EventMessage>, ControlMessage>,
     ) -> Result<Vec<(String, Box<dyn Runnable<Output = Result<(), EngineError>>>)>, EngineError>
     {
         let external = Self::build_external(self.consumer)?;
-        let internal = Self::build_writer(
+        let writer = Self::build_writer(
             self.writer,
-            writer_batch_receiver,
-            writer_control_sender,
+            writer_source_channel,
             build_context,
             &self.schema,
         )?
@@ -117,15 +113,13 @@ impl SourceConfig {
         let source = RuntimeSource::new(
             external,
             self.deserializer,
-            writer_batch_sender,
-            writer_control_receiver,
-            target_sender,
-            target_receiver,
+            source_writer_channel,
+            source_target_channel,
             checkpoint,
         )
         .map_err(|_| EngineError::ConnectionError("Error building runtime source".to_string()))?;
 
-        let writer = (format!("{}_WRITER", self.name), internal);
+        let writer = (format!("{}_WRITER", self.name), writer);
         let source = (self.name, source.to_runnable());
         Ok(vec![source, writer])
     }
